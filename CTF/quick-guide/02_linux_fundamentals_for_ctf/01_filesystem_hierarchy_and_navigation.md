@@ -395,7 +395,7 @@ sl  local_address rem_address   st  ...
 - State `0A` = `0x0A` = 10 = `LISTEN`
 
 ```bash
-awk '{print $2}' /proc/net/tcp | while read hex; do
+awk 'NR > 1 {print $2}' /proc/net/tcp | while read hex; do
   ip=$(echo $hex | cut -d: -f1)
   port=$(echo $hex | cut -d: -f2)
   printf "%d.%d.%d.%d:%d\n" \

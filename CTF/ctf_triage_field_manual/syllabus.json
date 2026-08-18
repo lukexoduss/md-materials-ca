@@ -1,0 +1,461 @@
+{
+  "topic": "CTF Triage Field Manual",
+  "topic_slug": "ctf_triage_field_manual",
+  "generated_at": "2026-08-18T11:05:33.400690",
+  "chapters": [
+    {
+      "chapter_index": 1,
+      "chapter_title": "Triage Fundamentals and Competition Mindset",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Recognizing Challenge Categories at First Glance"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Magic Bytes and File Signature Literacy"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Entropy Analysis as a Diagnostic Signal"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Building a Portable CTF Toolkit"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Time Boxing and the Pivot Decision"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Mining Challenge Descriptions and Point Values for Clues"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Evidence Tracking and Note Taking Under Pressure"
+        },
+        {
+          "item_index": 8,
+          "item_title": "General Red Herring and Rabbit Hole Recognition"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Universal Getting Unstuck Heuristics"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Post Solve Write Up and Pattern Logging"
+        }
+      ]
+    },
+    {
+      "chapter_index": 2,
+      "chapter_title": "Forensics",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Disk Image Mounting and Partition Triage"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Memory Dump Analysis and Volatility Workflows"
+        },
+        {
+          "item_index": 3,
+          "item_title": "File Carving and Fragmented Data Recovery"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Metadata Extraction and Analysis"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Archive and Compressed File Recovery"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Filesystem Timeline and Journal Analysis"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Git Repository and Version Control Forensics"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Document Container Forensics"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Windows Registry and Event Log Analysis"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Browser Artifact and History Recovery"
+        }
+      ]
+    },
+    {
+      "chapter_index": 3,
+      "chapter_title": "Cryptography",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Classical and Substitution Cipher Identification"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Encoding Chain Recognition and Decoding"
+        },
+        {
+          "item_index": 3,
+          "item_title": "XOR Cipher Analysis and Key Recovery"
+        },
+        {
+          "item_index": 4,
+          "item_title": "RSA Weak Parameter and Key Attacks"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Hash Length Extension Attacks"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Block Cipher Mode Weaknesses"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Stream Cipher and Nonce Reuse Attacks"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Elliptic Curve Cryptography Pitfalls"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Padding Oracle Attacks"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Custom and Homebrew Cipher Analysis"
+        }
+      ]
+    },
+    {
+      "chapter_index": 4,
+      "chapter_title": "Steganography",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Image LSB and Bit Plane Analysis"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Audio Spectrogram and Waveform Steganography"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Polyglot File Construction and Detection"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Whitespace and Zero Width Character Encoding"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Metadata Based Steganography"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Video Frame and Container Steganography"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Text and Linguistic Steganography"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Steganography Tool Signature Recognition"
+        }
+      ]
+    },
+    {
+      "chapter_index": 5,
+      "chapter_title": "Reverse Engineering",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Static Disassembly and Control Flow Analysis"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Dynamic Debugging and Runtime Tracing"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Packed and Obfuscated Binary Unpacking"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Anti Debug and Anti Analysis Bypass"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Decompiler Assisted Pseudocode Triage"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Algorithm Recovery from Compiled Logic"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Symbolic Execution and Automated Path Exploration"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Mobile Application Reverse Engineering"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Managed Language Bytecode Analysis"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Scripting Language Bytecode Reversing"
+        }
+      ]
+    },
+    {
+      "chapter_index": 6,
+      "chapter_title": "Binary Exploitation",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Fuzzing for Crash Discovery and Input Minimization"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Stack Buffer Overflow Fundamentals"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Format String Vulnerability Exploitation"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Integer Overflow and Type Confusion Bugs"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Heap Exploitation and Allocator Internals"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Mitigation Bypass for Canary NX ASLR and PIE"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Return Oriented Programming Chains"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Ret2libc and Return to Function Attacks"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Shellcode Crafting and Injection"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Kernel and Driver Exploitation Basics"
+        }
+      ]
+    },
+    {
+      "chapter_index": 7,
+      "chapter_title": "Network Traffic Analysis",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "PCAP Triage and Protocol Identification"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Stream and Object Reconstruction from Captures"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Credential and Session Extraction"
+        },
+        {
+          "item_index": 4,
+          "item_title": "C2 Beacon and Covert Channel Analysis"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Encrypted Traffic and TLS Metadata Analysis"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Wireless and Bluetooth Capture Analysis"
+        },
+        {
+          "item_index": 7,
+          "item_title": "DNS Tunneling and Exfiltration Detection"
+        }
+      ]
+    },
+    {
+      "chapter_index": 8,
+      "chapter_title": "Web Exploitation",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Web Application Fingerprinting and Technology Detection"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Client Side Source Reconnaissance"
+        },
+        {
+          "item_index": 3,
+          "item_title": "SQL Injection Identification and Exploitation"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Cross Site Scripting Variants"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Server Side Request Forgery"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Authentication and Session Bypass"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Insecure Deserialization"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Insecure Direct Object Reference"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Server Side Template Injection"
+        },
+        {
+          "item_index": 10,
+          "item_title": "File Upload and Path Traversal Abuse"
+        },
+        {
+          "item_index": 11,
+          "item_title": "API and GraphQL Endpoint Abuse"
+        }
+      ]
+    },
+    {
+      "chapter_index": 9,
+      "chapter_title": "Machine and System Exploitation",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Service and Port Enumeration Strategy"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Vulnerable Service Fingerprinting and Exploitation"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Linux Privilege Escalation Vectors"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Windows Privilege Escalation Vectors"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Lateral Movement and Pivoting Techniques"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Credential Harvesting on Compromised Hosts"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Container and Sandbox Escape Basics"
+        }
+      ]
+    },
+    {
+      "chapter_index": 10,
+      "chapter_title": "OSINT",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Image Geolocation from Visual Clues"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Metadata Forensics for Provenance"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Social Media Footprint Tracing"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Reverse Image and Content Search"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Domain WHOIS and Infrastructure Recon"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Username and Identity Correlation"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Satellite and Historical Imagery Cross Referencing"
+        }
+      ]
+    },
+    {
+      "chapter_index": 11,
+      "chapter_title": "Cross Category Integration and Competition Execution",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Multi Stage and Chained Challenge Strategy"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Recognizing Category Blending Challenges"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Building and Maintaining a Personal Cheat Sheet Library"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Scripting Reusable Triage Automation"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Team Role Division and Communication"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Competition Day Environment Checklist"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Post Competition Review and Skill Gap Analysis"
+        }
+      ]
+    }
+  ]
+}

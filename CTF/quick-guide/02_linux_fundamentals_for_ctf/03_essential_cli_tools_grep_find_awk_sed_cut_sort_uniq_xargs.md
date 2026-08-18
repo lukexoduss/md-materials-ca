@@ -517,16 +517,16 @@ Applying a command to every result from `find` or `grep`, batch-processing files
 xargs [OPTIONS] [COMMAND [INITIAL-ARGS]]
 ```
 
-| Flag | Meaning |
-|------|---------|
-| `-I {}` | Replace `{}` with each item (one item per invocation) |
-| `-n N` | Pass at most N arguments per command invocation |
-| `-P N` | Run N processes in parallel |
-| `-0` | Expect null-delimited input (pair with `find -print0`) |
-| `-a FILE` | Read items from FILE instead of stdin |
-| `-r` | Don't run command if stdin is empty |
-| `-t` | Print each command before executing (verbose/debug) |
-| `-p` | Prompt before each execution |
+| Flag      | Meaning                                                |
+| --------- | ------------------------------------------------------ |
+| `-I {}`   | Replace `{}` with each item (one item per invocation)  |
+| `-n N`    | Pass at most N arguments per command invocation        |
+| `-P N`    | Run N processes in parallel                            |
+| `-0`      | Expect null-delimited input (pair with `find -print0`) |
+| `-a FILE` | Read items from FILE instead of stdin                  |
+| `-r`      | Don't run command if stdin is empty                    |
+| `-t`      | Print each command before executing (verbose/debug)    |
+| `-p`      | Prompt before each execution                           |
 
 #### Why It Works
 
