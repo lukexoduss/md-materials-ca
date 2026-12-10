@@ -1,5 +1,5 @@
 ---
-deck: Learning::ctf_07_osint_reconnaissance
+deck: Tech::CA-CTF::ctf_07_osint_reconnaissance
 tags: [weave, ch04]
 status: draft
 ---

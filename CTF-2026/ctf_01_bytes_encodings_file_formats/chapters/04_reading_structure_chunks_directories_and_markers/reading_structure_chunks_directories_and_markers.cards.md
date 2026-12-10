@@ -1,5 +1,5 @@
 ---
-deck: Learning::ctf_01_bytes_encodings_file_formats
+deck: Tech::CA-CTF::ctf_01_bytes_encodings_file_formats
 tags: [weave, ch04]
 status: draft
 ---

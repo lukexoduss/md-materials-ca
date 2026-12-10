@@ -1,5 +1,5 @@
 ---
-deck: Learning::ctf_03_steganography_media_forensics
+deck: Tech::CA-CTF::ctf_03_steganography_media_forensics
 tags: [weave, ch02]
 status: draft
 ---

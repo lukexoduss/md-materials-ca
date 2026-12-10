@@ -1,5 +1,5 @@
 ---
-deck: Learning::ctf_11_embedded_hardware_iot
+deck: Tech::CA-CTF::ctf_11_embedded_hardware_iot
 tags: [weave, ch04]
 status: draft
 ---

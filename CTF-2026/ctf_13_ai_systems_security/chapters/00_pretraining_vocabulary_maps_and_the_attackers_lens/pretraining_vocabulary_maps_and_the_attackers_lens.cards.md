@@ -1,5 +1,5 @@
 ---
-deck: Learning::ctf_13_ai_systems_security
+deck: Tech::CA-CTF::ctf_13_ai_systems_security
 tags: [weave, ch00]
 status: draft
 ---

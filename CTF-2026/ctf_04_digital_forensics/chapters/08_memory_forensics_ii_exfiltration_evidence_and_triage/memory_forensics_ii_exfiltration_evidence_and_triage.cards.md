@@ -1,5 +1,5 @@
 ---
-deck: Learning::ctf_04_digital_forensics
+deck: Tech::CA-CTF::ctf_04_digital_forensics
 tags: [weave, ch08]
 status: draft
 ---

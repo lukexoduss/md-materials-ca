@@ -1,5 +1,5 @@
 ---
-deck: Learning::ctf_08_reverse_engineering
+deck: Tech::CA-CTF::ctf_08_reverse_engineering
 tags: [weave, ch01]
 status: draft
 ---

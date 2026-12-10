@@ -1,5 +1,5 @@
 ---
-deck: Learning::ctf_05_network_traffic_analysis
+deck: Tech::CA-CTF::ctf_05_network_traffic_analysis
 tags: [weave, ch00]
 status: draft
 ---

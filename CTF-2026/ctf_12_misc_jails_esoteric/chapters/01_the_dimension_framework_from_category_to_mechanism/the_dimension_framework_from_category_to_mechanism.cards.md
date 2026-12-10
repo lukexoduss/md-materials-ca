@@ -1,5 +1,5 @@
 ---
-deck: Learning::ctf_12_misc_jails_esoteric
+deck: Tech::CA-CTF::ctf_12_misc_jails_esoteric
 tags: [weave, ch01]
 status: draft
 ---

@@ -1,5 +1,5 @@
 ---
-deck: Learning::ctf_02_cryptography
+deck: Tech::CA-CTF::ctf_02_cryptography
 tags: [weave, ch02]
 status: draft
 ---

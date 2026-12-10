@@ -1,5 +1,5 @@
 ---
-deck: Learning::ctf_00_competition_craft_triage
+deck: Tech::CA-CTF::ctf_00_competition_craft_triage
 tags: [weave, ch05]
 status: draft
 ---
