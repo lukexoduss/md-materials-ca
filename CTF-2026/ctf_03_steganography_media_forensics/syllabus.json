@@ -1,0 +1,198 @@
+{
+  "topic": "ctf_03_steganography_media_forensics",
+  "label": "CTF 03 — Steganography & Media Forensics",
+  "chapters": [
+    {
+      "chapter_index": 0,
+      "chapter_title": "Pretraining: Lab, Bits, Headers, Entropy, Frequency, Ledger",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Evidence-Safe Forensic Lab"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Bit Masks, Shifts, and Bit Planes (Produced, Not Read)"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Reading a Binary Header by Offset"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Entropy and Observed-vs-Expected Counting"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Frequency Intuition: Sampling, Sines, Spectrograms"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Hypothesis Ledger and Timebox Discipline"
+        }
+      ]
+    },
+    {
+      "chapter_index": 1,
+      "chapter_title": "The Fixed Sweep: Ordering by Information Gain per Second",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Why Roulette Fails: Cost/Yield Ordering"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Tier 0: Identity, Metadata, and Strings"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Tier 1: Structure and Size Consistency"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Reading Null Results and Choosing the Next Branch"
+        }
+      ]
+    },
+    {
+      "chapter_index": 2,
+      "chapter_title": "Container Anatomy: Data Hidden in File Structure",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "PNG Chunks and the IEND Boundary"
+        },
+        {
+          "item_index": 2,
+          "item_title": "JPEG Marker Segments and the EOI Trap"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Polyglots: ZIP Read From the End"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Carving by Offset and Validating by Re-parse"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Tampered Headers: IHDR Dimensions and CRC Repair"
+        }
+      ]
+    },
+    {
+      "chapter_index": 3,
+      "chapter_title": "Image Pixel Domain: LSB in Lossless Carriers",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "LSB Embedding Mechanics and a Self-Written Extractor"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Bit-Plane Inspection"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Statistical Detection of LSB Replacement"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Bounded Parameter Search with a Plausibility Oracle"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Palette and Alpha Carriers"
+        }
+      ]
+    },
+    {
+      "chapter_index": 4,
+      "chapter_title": "JPEG and the Lossy Domain",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Why Pixel LSB Does Not Survive JPEG"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Coefficient-Domain Embedding Families and Their Signals"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Passphrase-Gated Extraction Within a Timebox"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Error Level Analysis: What It Can and Cannot Tell You"
+        }
+      ]
+    },
+    {
+      "chapter_index": 5,
+      "chapter_title": "Audio Carriers: Structure, Spectrogram, Samples, Signals",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "WAV/RIFF Structure and Sample Encoding"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Reading a Spectrogram"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Sample-LSB, Channel Difference, and Playback Transforms"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Encoded Signals: DTMF, Morse, and SSTV"
+        }
+      ]
+    },
+    {
+      "chapter_index": 6,
+      "chapter_title": "Documents: PDF, OOXML, and Text-Level Hiding",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "PDF Object Model and Incremental Updates"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Hidden Content in PDFs: Revisions, Invisible Text, Attachments"
+        },
+        {
+          "item_index": 3,
+          "item_title": "OOXML Documents as ZIP of Parts"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Whitespace and Zero-Width Unicode Channels"
+        }
+      ]
+    },
+    {
+      "chapter_index": 7,
+      "chapter_title": "Integrated Sweep: Dispatch, Recursion, and Unaided Production",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Writing the Fixed Sweep Table"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Branch Dispatch and Nested Carriers"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Timed Unassisted Sweep on Retired Material"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Unaided Production Check: Rebuild the Extractors"
+        }
+      ]
+    }
+  ]
+}

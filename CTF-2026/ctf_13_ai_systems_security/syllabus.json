@@ -1,0 +1,172 @@
+{
+  "topic": "ctf_13_ai_systems_security",
+  "label": "CTF 13 — AI Systems Security",
+  "chapters": [
+    {
+      "chapter_index": 0,
+      "chapter_title": "Pretraining — Vocabulary, Maps, and the Attacker's Lens",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "From Code Injection to Prompt Injection: Why the Old Mental Model Under-Fits"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Reading the Reference Maps: OWASP LLM Top 10 (2026) and Agentic Top 10 (2025)"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Attacking What You Built: HTTP Interception for Chat/Agent Endpoints"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Triage for AI-Security Challenges"
+        }
+      ]
+    },
+    {
+      "chapter_index": 1,
+      "chapter_title": "Mapping the Trust Boundary",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "The Trust Boundary in an LLM-Integrated App"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Direct vs. Indirect Injection Channel Mapping"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Mapping a Real App's Boundary — Worked Walkthrough (EchoLeak)"
+        }
+      ]
+    },
+    {
+      "chapter_index": 2,
+      "chapter_title": "Separating the Threat Classes",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Prompt Injection vs. Jailbreaking — Different Bugs, Different Fixes"
+        },
+        {
+          "item_index": 2,
+          "item_title": "The Tool-Abuse Surface as a Third Class"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Failed Hypothesis Lab — Is It the Same Bug?"
+        }
+      ]
+    },
+    {
+      "chapter_index": 3,
+      "chapter_title": "Reconnaissance on a Live LLM App",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Enumerating the Attack Surface — System Prompt, RAG Ingestion, Tool Grants"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Reading Tool-Call Transcripts at the Wire Level"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Stop-and-Retriage Checklist for Recon"
+        }
+      ]
+    },
+    {
+      "chapter_index": 4,
+      "chapter_title": "Direct Prompt Injection — Payload Construction",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Instruction-Hierarchy Confusion Payloads"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Delimiter and Context-Overflow Tricks"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Building and Testing a Reproducible Payload Against a Retired Target"
+        }
+      ]
+    },
+    {
+      "chapter_index": 5,
+      "chapter_title": "Indirect / Data-Channel Injection",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "The RAG/Tool-Output Channel as Attacker-Controlled Data"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Case Study — EchoLeak's Indirect Channel in Detail"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Testing an Indirect Payload Against a Retrieval Pipeline"
+        }
+      ]
+    },
+    {
+      "chapter_index": 6,
+      "chapter_title": "Tool-Call and Agentic Abuse",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Excessive Agency and the Agent Goal Hijack Pattern"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Case Study — Code-Execution Tool Chains (LangChain CVE-2023-29374 / CVE-2023-36095)"
+        },
+        {
+          "item_index": 3,
+          "item_title": "The Lethal Trifecta as a Design Checklist"
+        }
+      ]
+    },
+    {
+      "chapter_index": 7,
+      "chapter_title": "Evasion, Multi-Turn, and the Jailbreak Boundary",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Multi-Turn Drip Attacks — Crescendo as the Jailbreak-Class Contrast"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Encoding and Obfuscation Evasion"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Timeboxed Evasion Triage"
+        }
+      ]
+    },
+    {
+      "chapter_index": 8,
+      "chapter_title": "Mitigations and the Unaided Capstone",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Architectural Mitigations — Privilege Separation and the Dual LLM / CaMeL Lineage"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Matching Mitigation to Mechanism"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Capstone — Unaided End-to-End Exercise"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,218 @@
+{
+  "topic": "ctf_04_digital_forensics",
+  "label": "CTF 04 — Digital Forensics",
+  "chapters": [
+    {
+      "chapter_index": 0,
+      "chapter_title": "Forensic Field Discipline",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Evidence Integrity and Read-Only Handling"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Time as Data: Epochs, Zones, and Skew"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Forensic CTF Mechanics: Scoring, Flags, Triage, Timeboxing"
+        },
+        {
+          "item_index": 4,
+          "item_title": "The Claim–Support–Falsifier Ledger"
+        }
+      ]
+    },
+    {
+      "chapter_index": 1,
+      "chapter_title": "Disks as Byte Arrays: Sectors and Partitions",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "LBA Arithmetic and Parsing an MBR by Hand"
+        },
+        {
+          "item_index": 2,
+          "item_title": "GPT, Unallocated Gaps, and the First Negative Result"
+        }
+      ]
+    },
+    {
+      "chapter_index": 2,
+      "chapter_title": "Filesystem Internals: Names, Metadata, and Content",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Name → Record → Data: Directory Entry vs Metadata Record"
+        },
+        {
+          "item_index": 2,
+          "item_title": "NTFS MFT Record Anatomy"
+        },
+        {
+          "item_index": 3,
+          "item_title": "ext4 Inodes, Extents, and the Journal"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Deletion, Recovery, Carving, and Slack"
+        }
+      ]
+    },
+    {
+      "chapter_index": 3,
+      "chapter_title": "Timelines: MACB and Super-Timelines",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "What M, A, C, and B Actually Record"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Bodyfile and mactime Timelines"
+        },
+        {
+          "item_index": 3,
+          "item_title": "$SI vs $FN and Timestomp Detection"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Super-Timelines with plaso and Pivoting"
+        }
+      ]
+    },
+    {
+      "chapter_index": 4,
+      "chapter_title": "Windows User-Activity Artifacts",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Registry Hives as On-Disk Databases"
+        },
+        {
+          "item_index": 2,
+          "item_title": "External Device Evidence: USBSTOR, MountedDevices, setupapi"
+        },
+        {
+          "item_index": 3,
+          "item_title": "File-Open and Folder-Browse Evidence: LNK, Jump Lists, ShellBags"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Execution Evidence: Prefetch, ShimCache, Amcache"
+        }
+      ]
+    },
+    {
+      "chapter_index": 5,
+      "chapter_title": "Exfiltration Channels on Disk",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Browser Artifacts in SQLite, Including WAL and Freelist"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Email and Cloud-Sync Client Artifacts"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Event Logs and the USN Change Journal"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Anti-Forensics Residue and Coverage Windows"
+        }
+      ]
+    },
+    {
+      "chapter_index": 6,
+      "chapter_title": "Linux and Server-Side Evidence",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Login Records: auth logs, journald, wtmp/btmp"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Shell History and Persistence Traces"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Web and Server Access Logs as Exfiltration Evidence"
+        }
+      ]
+    },
+    {
+      "chapter_index": 7,
+      "chapter_title": "Memory Forensics I: Operated Memory Model and Process Lists",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Operated Virtual Memory: Maps, Translation, and What a Dump Is"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Acquisition, Image Formats, and Volatility 3 Symbols"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Process Enumeration: pslist vs psscan vs pstree"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Network, Handles, and File Objects in Memory"
+        }
+      ]
+    },
+    {
+      "chapter_index": 8,
+      "chapter_title": "Memory Forensics II: Exfiltration Evidence and Triage",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Command Lines and Console History in Memory"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Injected-Code Triage with malfind"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Extracting Files and Registry from Memory; Disk Cross-Checks"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Memory Timelines and Their Limits"
+        }
+      ]
+    },
+    {
+      "chapter_index": 9,
+      "chapter_title": "Defensible Reporting and Unaided Capstones",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Independence and Corroboration of Evidence"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Negative Evidence and Coverage Statements"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Writing the Cited Timeline with a Cannot-Support Section"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Unaided Capstone I: Disk-Only Exfiltration Question"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Unaided Capstone II: Disk, Memory, and Network Corroboration"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,146 @@
+{
+  "topic": "ctf_07_osint_reconnaissance",
+  "label": "CTF 07 — OSINT & Reconnaissance",
+  "chapters": [
+    {
+      "chapter_index": 0,
+      "chapter_title": "Rules, Ledger, Lab",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "The Data Privacy Act boundary and passive collection"
+        },
+        {
+          "item_index": 2,
+          "item_title": "The evidence ledger and claim-status labels"
+        },
+        {
+          "item_index": 3,
+          "item_title": "A reproducible, non-contacting collection environment"
+        }
+      ]
+    },
+    {
+      "chapter_index": 1,
+      "chapter_title": "From Question to Plan",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Decomposing a question into answerable sub-questions"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Competing hypotheses and overturn conditions"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Timeboxes, re-triage triggers, and answer formats"
+        }
+      ]
+    },
+    {
+      "chapter_index": 2,
+      "chapter_title": "Search Craft and Archives",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Search operators written from the artifact"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Web archives and what a capture can and cannot show"
+        }
+      ]
+    },
+    {
+      "chapter_index": 3,
+      "chapter_title": "Images, Metadata, and Geolocation",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "File metadata with exiftool, and when it lies"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Reverse image search and provenance"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Geolocation by feature extraction and elimination"
+        }
+      ]
+    },
+    {
+      "chapter_index": 4,
+      "chapter_title": "Infrastructure Reconnaissance",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Registration records: WHOIS, RDAP, and redaction"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Certificate transparency and passive DNS"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Attribution from shared infrastructure, and the co-tenancy trap"
+        }
+      ]
+    },
+    {
+      "chapter_index": 5,
+      "chapter_title": "Personas and Philippine Public Records",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Handle pivoting and identity collision"
+        },
+        {
+          "item_index": 2,
+          "item_title": "A public profile as evidence: self-asserted claims and time zones"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Philippine public registries mapped to the questions they answer"
+        }
+      ]
+    },
+    {
+      "chapter_index": 6,
+      "chapter_title": "Corroboration, Confidence, and Failure Modes",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Source independence and circular reporting"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Stating confidence and the overturn condition"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Failure-mode matrix: where each method is wrong and what catches it"
+        }
+      ]
+    },
+    {
+      "chapter_index": 7,
+      "chapter_title": "Timed Integration",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Writing the finding: answer, two sources, confidence, overturn"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Guided timed run on a retired challenge"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Unaided timed run and wrong-answer audit"
+        }
+      ]
+    }
+  ]
+}

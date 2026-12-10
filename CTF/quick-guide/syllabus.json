@@ -1,0 +1,2015 @@
+{
+  "topic": "CTF Competition Mastery: Web Exploitation, Cryptography, Reverse Engineering, Binary Exploitation, Forensics, Steganography, OSINT, Traffic Analysis, Password Cracking, Machine Exploitation, and Investigation, Miscellaneous and General CTF Skills (encoding, scripting, logic puzzles, Linux fundamentals, sandbox/jail escape) for Competitive Cybersecurity",
+  "topic_slug": "ctf_competition_mastery_web_exploitation_cryptography_reverse_engineering_binary_exploitation_forens",
+  "generated_at": "2026-06-12T22:17:59.474536",
+  "chapters": [
+    {
+      "chapter_index": 1,
+      "chapter_title": "CTF Fundamentals and Competition Mindset",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Understanding CTF formats: Jeopardy, Attack-Defense, King of the Hill"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Flag formats and submission mechanics"
+        },
+        {
+          "item_index": 3,
+          "item_title": "CTF platform familiarity: PicoCTF, CTFd, rCTF, ICTF"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Time management and challenge triage strategies"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Team coordination and role specialization"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Writeup culture: reading and writing post-mortems"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Setting up a CTF workspace and VM environment"
+        },
+        {
+          "item_index": 8,
+          "item_title": "CTF resource aggregation: CTFtime, GitHub repos, Discord communities"
+        }
+      ]
+    },
+    {
+      "chapter_index": 2,
+      "chapter_title": "Linux Fundamentals for CTF",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Filesystem hierarchy and navigation"
+        },
+        {
+          "item_index": 2,
+          "item_title": "File permissions, ownership, and special bits (SUID, SGID, sticky)"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Essential CLI tools: grep, find, awk, sed, cut, sort, uniq, xargs"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Process management: ps, top, kill, jobs, fg, bg"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Pipes, redirection, and process substitution"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Shell scripting: bash basics, conditionals, loops, functions"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Environment variables and shell configuration"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Package management: apt, pacman, pip, cargo"
+        },
+        {
+          "item_index": 9,
+          "item_title": "SSH usage, key management, and tunneling"
+        },
+        {
+          "item_index": 10,
+          "item_title": "tmux and screen for session management"
+        },
+        {
+          "item_index": 11,
+          "item_title": "File archiving and compression: tar, zip, gzip, bzip2, 7z"
+        },
+        {
+          "item_index": 12,
+          "item_title": "Symbolic and hard links"
+        },
+        {
+          "item_index": 13,
+          "item_title": "/proc and /sys filesystems"
+        },
+        {
+          "item_index": 14,
+          "item_title": "Cronjobs and scheduled tasks"
+        },
+        {
+          "item_index": 15,
+          "item_title": "User and group management"
+        }
+      ]
+    },
+    {
+      "chapter_index": 3,
+      "chapter_title": "Encoding and Data Representation",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "ASCII, Unicode, UTF-8, UTF-16 encoding"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Base16 (hex), Base32, Base64, Base85, Base58 encoding and decoding"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Binary, octal, decimal, hexadecimal conversions"
+        },
+        {
+          "item_index": 4,
+          "item_title": "URL encoding and HTML entity encoding"
+        },
+        {
+          "item_index": 5,
+          "item_title": "ROT13, ROT47, and Caesar cipher variants"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Morse code, Braille, Baudot, and other symbolic encodings"
+        },
+        {
+          "item_index": 7,
+          "item_title": "QR codes, barcodes, and 2D symbol decoding"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Recognizing encoding type from ciphertext appearance"
+        },
+        {
+          "item_index": 9,
+          "item_title": "CyberChef usage and recipe chaining"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Custom alphabets and non-standard base encodings"
+        }
+      ]
+    },
+    {
+      "chapter_index": 4,
+      "chapter_title": "Scripting for CTF Automation",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Python for CTF: essential libraries (pwntools, requests, pycryptodome)"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Writing socket clients with Python"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Automating HTTP interactions with requests and httpx"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Parsing HTML with BeautifulSoup and lxml"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Regex in Python for flag extraction"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Scripting binary interactions with pwntools"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Bash scripting for file batch processing"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Interacting with APIs and JSON responses"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Writing brute-force and fuzzing loops"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Parallelism and threading for speed: concurrent.futures"
+        },
+        {
+          "item_index": 11,
+          "item_title": "z3 SMT solver for constraint solving"
+        },
+        {
+          "item_index": 12,
+          "item_title": "SageMath for mathematical CTF problems"
+        },
+        {
+          "item_index": 13,
+          "item_title": "angr for symbolic execution scripting"
+        }
+      ]
+    },
+    {
+      "chapter_index": 5,
+      "chapter_title": "Web Exploitation Fundamentals",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "HTTP protocol: methods, headers, status codes, cookies, sessions"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Browser developer tools usage for CTF"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Burp Suite: intercepting, repeating, scanning, intruder"
+        },
+        {
+          "item_index": 4,
+          "item_title": "curl and httpie for manual HTTP interaction"
+        },
+        {
+          "item_index": 5,
+          "item_title": "robots.txt, sitemap.xml, and hidden path discovery"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Source code review: HTML comments, JS files, inline secrets"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Directory and file fuzzing with ffuf, gobuster, feroxbuster"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Virtual host and subdomain enumeration"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Cookie manipulation and session token analysis"
+        },
+        {
+          "item_index": 10,
+          "item_title": "HTTP parameter pollution and hidden parameters"
+        }
+      ]
+    },
+    {
+      "chapter_index": 6,
+      "chapter_title": "Web Exploitation: Injection Attacks",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "SQL injection fundamentals: error-based, union-based"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Blind SQL injection: boolean-based and time-based"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Second-order SQL injection"
+        },
+        {
+          "item_index": 4,
+          "item_title": "NoSQL injection: MongoDB operator injection"
+        },
+        {
+          "item_index": 5,
+          "item_title": "SQLmap usage and tamper scripts"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Command injection: OS command injection patterns"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Blind command injection and out-of-band exfiltration"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Server-side template injection (SSTI): Jinja2, Twig, Freemarker"
+        },
+        {
+          "item_index": 9,
+          "item_title": "LDAP injection"
+        },
+        {
+          "item_index": 10,
+          "item_title": "XPath injection"
+        },
+        {
+          "item_index": 11,
+          "item_title": "Email header injection"
+        }
+      ]
+    },
+    {
+      "chapter_index": 7,
+      "chapter_title": "Web Exploitation: Client-Side Attacks",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Cross-site scripting (XSS): reflected, stored, DOM-based"
+        },
+        {
+          "item_index": 2,
+          "item_title": "XSS filter bypass techniques"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Content Security Policy (CSP) analysis and bypass"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Cross-site request forgery (CSRF)"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Clickjacking and UI redressing"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Prototype pollution in JavaScript"
+        },
+        {
+          "item_index": 7,
+          "item_title": "DOM clobbering"
+        },
+        {
+          "item_index": 8,
+          "item_title": "postMessage vulnerabilities"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Browser cache poisoning"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Open redirect exploitation"
+        }
+      ]
+    },
+    {
+      "chapter_index": 8,
+      "chapter_title": "Web Exploitation: Access Control and Logic Flaws",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Insecure direct object reference (IDOR)"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Broken authentication: weak tokens, predictable IDs"
+        },
+        {
+          "item_index": 3,
+          "item_title": "JWT attacks: algorithm confusion, none algorithm, weak secrets"
+        },
+        {
+          "item_index": 4,
+          "item_title": "OAuth2 misconfigurations and token hijacking"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Password reset logic flaws"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Race condition exploitation in web apps"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Business logic abuse and workflow bypass"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Mass assignment and parameter binding vulnerabilities"
+        },
+        {
+          "item_index": 9,
+          "item_title": "GraphQL introspection, batching attacks, and IDOR via GraphQL"
+        }
+      ]
+    },
+    {
+      "chapter_index": 9,
+      "chapter_title": "Web Exploitation: Server-Side Vulnerabilities",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Server-side request forgery (SSRF): basic, blind, chained"
+        },
+        {
+          "item_index": 2,
+          "item_title": "SSRF bypass techniques: IP encoding, DNS rebinding, redirects"
+        },
+        {
+          "item_index": 3,
+          "item_title": "XML external entity injection (XXE): file read, SSRF, blind XXE"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Insecure deserialization: PHP, Java, Python pickle, Ruby Marshal"
+        },
+        {
+          "item_index": 5,
+          "item_title": "File upload vulnerabilities: extension bypass, MIME type confusion"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Path traversal and directory traversal"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Local file inclusion (LFI) and remote file inclusion (RFI)"
+        },
+        {
+          "item_index": 8,
+          "item_title": "PHP wrappers: php://filter, php://input, data://"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Log poisoning for LFI-to-RCE"
+        },
+        {
+          "item_index": 10,
+          "item_title": "HTTP request smuggling: CL.TE and TE.CL variants"
+        }
+      ]
+    },
+    {
+      "chapter_index": 10,
+      "chapter_title": "Web Exploitation: Modern and Advanced Topics",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "WebSocket vulnerabilities and message manipulation"
+        },
+        {
+          "item_index": 2,
+          "item_title": "HTTP/2 specific attack surface"
+        },
+        {
+          "item_index": 3,
+          "item_title": "CORS misconfiguration exploitation"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Cache poisoning and cache deception"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Subdomain takeover"
+        },
+        {
+          "item_index": 6,
+          "item_title": "CRLF injection and response splitting"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Server-side prototype pollution"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Web cache poisoning via unkeyed headers"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Reverse proxy and load balancer confusion attacks"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Container metadata endpoint abuse (IMDS, 169.254.169.254)"
+        }
+      ]
+    },
+    {
+      "chapter_index": 11,
+      "chapter_title": "Cryptography: Classical Ciphers",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Caesar cipher and ROT-N variants"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Vigenère cipher and Kasiski examination"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Substitution ciphers and frequency analysis"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Affine cipher"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Playfair cipher"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Rail fence and transposition ciphers"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Polybius square and ADFGVX cipher"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Bacon cipher and steganographic classical ciphers"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Enigma machine principles"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Automated classical cipher solvers: quipqiup, dcode.fr"
+        }
+      ]
+    },
+    {
+      "chapter_index": 12,
+      "chapter_title": "Cryptography: Symmetric Encryption",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "AES modes: ECB, CBC, CTR, GCM, CFB, OFB"
+        },
+        {
+          "item_index": 2,
+          "item_title": "ECB mode penguin attack and block pattern analysis"
+        },
+        {
+          "item_index": 3,
+          "item_title": "CBC bit-flipping attack"
+        },
+        {
+          "item_index": 4,
+          "item_title": "CBC padding oracle attack"
+        },
+        {
+          "item_index": 5,
+          "item_title": "CTR mode keystream reuse attack"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Stream cipher vulnerabilities: XOR keystream reuse"
+        },
+        {
+          "item_index": 7,
+          "item_title": "DES and 3DES weaknesses"
+        },
+        {
+          "item_index": 8,
+          "item_title": "RC4 biases and vulnerabilities"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Initialization vector (IV) reuse attacks"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Key size and brute-force feasibility"
+        }
+      ]
+    },
+    {
+      "chapter_index": 13,
+      "chapter_title": "Cryptography: Asymmetric Encryption and RSA",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "RSA fundamentals: key generation, encryption, decryption"
+        },
+        {
+          "item_index": 2,
+          "item_title": "RSA small public exponent attack (e=3, Håstad's broadcast)"
+        },
+        {
+          "item_index": 3,
+          "item_title": "RSA common modulus attack"
+        },
+        {
+          "item_index": 4,
+          "item_title": "RSA Wiener's attack on small private exponent"
+        },
+        {
+          "item_index": 5,
+          "item_title": "RSA low-entropy prime factoring with Fermat's method"
+        },
+        {
+          "item_index": 6,
+          "item_title": "RSA factoring with known MSBs or LSBs of p"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Coppersmith's method and small message attacks"
+        },
+        {
+          "item_index": 8,
+          "item_title": "RSACTFTool usage and automation"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Chinese Remainder Theorem in RSA contexts"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Textbook RSA malleability"
+        }
+      ]
+    },
+    {
+      "chapter_index": 14,
+      "chapter_title": "Cryptography: Elliptic Curve Cryptography",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "ECC fundamentals: points, group law, scalar multiplication"
+        },
+        {
+          "item_index": 2,
+          "item_title": "ECDSA signature scheme"
+        },
+        {
+          "item_index": 3,
+          "item_title": "ECDSA nonce reuse attack (k-reuse)"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Invalid curve attacks"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Small subgroup attacks"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Pohlig-Hellman algorithm for weak curve orders"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Baby-step giant-step and Pollard's rho for ECDLP"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Curve parameter manipulation vulnerabilities"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Lattice attacks on biased nonces"
+        }
+      ]
+    },
+    {
+      "chapter_index": 15,
+      "chapter_title": "Cryptography: Hashing and MACs",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "MD5, SHA-1, SHA-256, SHA-3 properties and use cases"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Hash length extension attacks"
+        },
+        {
+          "item_index": 3,
+          "item_title": "MD5 collision attacks and chosen-prefix collisions"
+        },
+        {
+          "item_index": 4,
+          "item_title": "HMAC construction and security properties"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Hash-and-MAC forgery when MAC is applied incorrectly"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Password hashing: bcrypt, scrypt, Argon2 vs MD5/SHA1"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Rainbow table attacks and salting"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Birthday attacks and collision probability"
+        }
+      ]
+    },
+    {
+      "chapter_index": 16,
+      "chapter_title": "Cryptography: Advanced and Miscellaneous",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Diffie-Hellman key exchange and discrete logarithm"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Pohlig-Hellman on weak DH groups"
+        },
+        {
+          "item_index": 3,
+          "item_title": "LCG (linear congruential generator) cracking"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Mersenne Twister state recovery"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Secret sharing: Shamir's Secret Sharing"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Zero-knowledge proof concepts"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Lattice-based cryptography and LLL algorithm"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Hidden number problem"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Bleichenbacher's attack on PKCS#1 v1.5"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Timing side-channel attacks"
+        }
+      ]
+    },
+    {
+      "chapter_index": 17,
+      "chapter_title": "Reverse Engineering: Tools and Environment",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Static vs dynamic analysis methodology"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Ghidra: installation, project setup, decompiler usage"
+        },
+        {
+          "item_index": 3,
+          "item_title": "IDA Free and IDA Pro basics"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Binary Ninja fundamentals"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Radare2 and Cutter"
+        },
+        {
+          "item_index": 6,
+          "item_title": "objdump, readelf, nm, strings for quick triage"
+        },
+        {
+          "item_index": 7,
+          "item_title": "file and binwalk for initial file identification"
+        },
+        {
+          "item_index": 8,
+          "item_title": "ltrace and strace for library and syscall tracing"
+        },
+        {
+          "item_index": 9,
+          "item_title": "GDB with PEDA, pwndbg, and GEF for dynamic analysis"
+        },
+        {
+          "item_index": 10,
+          "item_title": "x64dbg and OllyDbg for Windows binaries"
+        }
+      ]
+    },
+    {
+      "chapter_index": 18,
+      "chapter_title": "Reverse Engineering: Binary Formats and Architecture",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "ELF format: sections, segments, symbols, relocations"
+        },
+        {
+          "item_index": 2,
+          "item_title": "PE format: headers, sections, imports, exports"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Mach-O format basics"
+        },
+        {
+          "item_index": 4,
+          "item_title": "x86 and x86-64 assembly fundamentals"
+        },
+        {
+          "item_index": 5,
+          "item_title": "ARM and AArch64 assembly basics"
+        },
+        {
+          "item_index": 6,
+          "item_title": "MIPS and RISC-V assembly overview"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Calling conventions: cdecl, stdcall, fastcall, System V AMD64 ABI"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Stack frame layout and function prologue/epilogue"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Endianness and data representation in memory"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Packed and obfuscated binary identification"
+        }
+      ]
+    },
+    {
+      "chapter_index": 19,
+      "chapter_title": "Reverse Engineering: Analysis Techniques",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "String analysis and xref hunting"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Identifying crypto constants and known byte patterns"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Control flow graph (CFG) analysis"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Recognizing standard library functions without symbols"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Decompiler output cleanup and variable renaming"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Anti-debugging detection and bypass: IsDebuggerPresent, ptrace checks"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Anti-disassembly tricks and overlapping instructions"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Self-modifying code analysis"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Virtualization-based obfuscation (VM protectors)"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Code emulation with Unicorn Engine"
+        }
+      ]
+    },
+    {
+      "chapter_index": 20,
+      "chapter_title": "Reverse Engineering: Scripting and Automation",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Ghidra scripting with Python and Java"
+        },
+        {
+          "item_index": 2,
+          "item_title": "IDA Python scripting"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Binary Ninja HLIL scripting"
+        },
+        {
+          "item_index": 4,
+          "item_title": "angr for symbolic execution and path exploration"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Frida for dynamic instrumentation"
+        },
+        {
+          "item_index": 6,
+          "item_title": "PIN tool for binary instrumentation"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Writing custom unpackers"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Automating patch application and binary diffing"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Extracting embedded resources and data from binaries"
+        }
+      ]
+    },
+    {
+      "chapter_index": 21,
+      "chapter_title": "Reverse Engineering: Non-Native Formats",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": ".NET binaries: dnSpy, ILSpy, dotPeek decompilation"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Java bytecode: Jadx, CFR, Procyon decompilation"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Python: decompiling .pyc with uncompyle6, decompile3"
+        },
+        {
+          "item_index": 4,
+          "item_title": "WebAssembly (WASM) reverse engineering"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Lua bytecode analysis"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Android APK reverse engineering: apktool, jadx"
+        },
+        {
+          "item_index": 7,
+          "item_title": "iOS IPA analysis basics"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Unity and game engine binary analysis"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Brainfuck, Whitespace, Malbolge, and esoteric language reversing"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Firmware extraction and analysis"
+        }
+      ]
+    },
+    {
+      "chapter_index": 22,
+      "chapter_title": "Binary Exploitation: Memory and Architecture Concepts",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Virtual memory layout: stack, heap, BSS, data, text segments"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Stack growth direction and frame structure"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Heap allocator internals: glibc malloc, tcmalloc, jemalloc"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Memory alignment and padding"
+        },
+        {
+          "item_index": 5,
+          "item_title": "System calls and the Linux kernel interface"
+        },
+        {
+          "item_index": 6,
+          "item_title": "x86-64 register set and usage conventions"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Instruction pointer, stack pointer, and base pointer roles"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Address space layout randomization (ASLR)"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Position-independent executables (PIE)"
+        },
+        {
+          "item_index": 10,
+          "item_title": "NX/DEP: non-executable stack and data"
+        }
+      ]
+    },
+    {
+      "chapter_index": 23,
+      "chapter_title": "Binary Exploitation: Stack Exploitation",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Stack buffer overflow fundamentals"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Finding overflow offsets with pattern_create and pwntools cyclic"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Overwriting return addresses"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Shellcode writing and injection"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Return-to-libc attacks"
+        },
+        {
+          "item_index": 6,
+          "item_title": "ROP chain construction: finding gadgets with ROPgadget, ropper"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Stack pivoting techniques"
+        },
+        {
+          "item_index": 8,
+          "item_title": "ret2plt and ret2dlresolve"
+        },
+        {
+          "item_index": 9,
+          "item_title": "SROP (sigreturn-oriented programming)"
+        },
+        {
+          "item_index": 10,
+          "item_title": "One-gadget and magic gadget usage"
+        }
+      ]
+    },
+    {
+      "chapter_index": 24,
+      "chapter_title": "Binary Exploitation: Heap Exploitation",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "glibc malloc chunk structure: metadata, headers, footers"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Free list management: fastbins, smallbins, largebins, unsorted bin"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Heap overflow and off-by-one vulnerabilities"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Use-after-free (UAF) exploitation"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Double-free vulnerabilities"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Fastbin dup and tcache poisoning"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Unsafe unlink exploit"
+        },
+        {
+          "item_index": 8,
+          "item_title": "House of Force"
+        },
+        {
+          "item_index": 9,
+          "item_title": "House of Einherjar"
+        },
+        {
+          "item_index": 10,
+          "item_title": "House of Spirit, Lore, Orange, Rabbit"
+        },
+        {
+          "item_index": 11,
+          "item_title": "Tcache dup and tcache key bypass"
+        },
+        {
+          "item_index": 12,
+          "item_title": "Largebin attack"
+        },
+        {
+          "item_index": 13,
+          "item_title": "Overwriting __malloc_hook, __free_hook, __realloc_hook"
+        },
+        {
+          "item_index": 14,
+          "item_title": "FSOP: file stream oriented programming"
+        }
+      ]
+    },
+    {
+      "chapter_index": 25,
+      "chapter_title": "Binary Exploitation: Mitigation Bypass",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Stack canary detection and bypass techniques"
+        },
+        {
+          "item_index": 2,
+          "item_title": "ASLR bypass: info leaks, partial overwrites, brute force"
+        },
+        {
+          "item_index": 3,
+          "item_title": "PIE bypass via relative addressing and leaks"
+        },
+        {
+          "item_index": 4,
+          "item_title": "NX bypass via ROP and ret2libc"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Full RELRO vs partial RELRO implications"
+        },
+        {
+          "item_index": 6,
+          "item_title": "FORTIFY_SOURCE and safe unlinking bypass"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Seccomp sandbox analysis with seccomp-tools"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Seccomp bypass: allowed syscall abuse, architecture confusion"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Control flow integrity (CFI) concepts and bypass approaches"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Shadow stack and CET bypass concepts"
+        }
+      ]
+    },
+    {
+      "chapter_index": 26,
+      "chapter_title": "Binary Exploitation: Miscellaneous Techniques",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Format string vulnerabilities: %n, %x, arbitrary read/write"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Format string exploitation for stack leaks"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Integer overflow and underflow exploitation"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Off-by-one and off-by-null bugs"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Type confusion vulnerabilities"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Race conditions in binaries (TOCTOU)"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Signal handler exploitation"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Kernel exploitation basics: ret2usr, kernel ROP"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Bypassing prctl PR_SET_DUMPABLE"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Exploiting setuid binaries"
+        }
+      ]
+    },
+    {
+      "chapter_index": 27,
+      "chapter_title": "Forensics: File Analysis",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "File signature (magic bytes) identification"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Hex editor usage: hexedit, xxd, HxD, ImHex"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Metadata extraction: exiftool, exiv2"
+        },
+        {
+          "item_index": 4,
+          "item_title": "File carving with foremost, scalpel, photorec"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Binwalk for embedded file extraction"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Identifying and repairing corrupted file headers"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Analyzing archive formats: zip, rar, 7z, tar internals"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Password-protected archive cracking: fcrackzip, john, hashcat"
+        },
+        {
+          "item_index": 9,
+          "item_title": "PDF analysis: pdfid, pdf-parser, peepdf"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Office document analysis: oletools, olevba, oledump"
+        }
+      ]
+    },
+    {
+      "chapter_index": 28,
+      "chapter_title": "Forensics: Disk and Filesystem Analysis",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Disk image formats: raw/dd, E01, vmdk, qcow2"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Mounting disk images: mount, losetup, libguestfs"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Filesystem types: ext2/3/4, NTFS, FAT32, exFAT"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Autopsy and Sleuth Kit for disk forensics"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Deleted file recovery: photorec, testdisk, extundelete"
+        },
+        {
+          "item_index": 6,
+          "item_title": "MFT analysis for NTFS"
+        },
+        {
+          "item_index": 7,
+          "item_title": "inode analysis in ext filesystems"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Alternate data streams (ADS) in NTFS"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Partition table analysis: MBR, GPT"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Volume shadow copy and snapshot analysis"
+        }
+      ]
+    },
+    {
+      "chapter_index": 29,
+      "chapter_title": "Forensics: Memory Forensics",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Memory image acquisition concepts"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Volatility 2 and Volatility 3 framework usage"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Process listing and hidden process detection"
+        },
+        {
+          "item_index": 4,
+          "item_title": "DLL injection and code injection detection"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Network connection extraction from memory"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Registry hive extraction from memory"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Credential dumping from memory images"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Extracting files and artifacts from memory dumps"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Timeline reconstruction from memory"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Malware analysis via memory forensics"
+        }
+      ]
+    },
+    {
+      "chapter_index": 30,
+      "chapter_title": "Forensics: Log and Artifact Analysis",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Windows event log analysis: evtx format, important event IDs"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Linux syslog, auth.log, and journal analysis"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Bash history and shell artifact recovery"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Browser artifact analysis: history, cookies, cache"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Registry analysis: hive structure, key paths of interest"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Prefetch, shimcache, amcache analysis"
+        },
+        {
+          "item_index": 7,
+          "item_title": "LNK file and jump list analysis"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Email forensics: .eml, .pst, .mbox parsing"
+        },
+        {
+          "item_index": 9,
+          "item_title": "USB and device connection artifacts"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Timeline creation with log2timeline and plaso"
+        }
+      ]
+    },
+    {
+      "chapter_index": 31,
+      "chapter_title": "Steganography",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Visual steganography: LSB in images (PNG, BMP, JPEG)"
+        },
+        {
+          "item_index": 2,
+          "item_title": "StegSolve for image plane analysis"
+        },
+        {
+          "item_index": 3,
+          "item_title": "zsteg for PNG and BMP LSB detection"
+        },
+        {
+          "item_index": 4,
+          "item_title": "steghide for JPEG and WAV steganography"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Stegseek for fast steghide brute-forcing"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Outguess and F5 algorithm detection"
+        },
+        {
+          "item_index": 7,
+          "item_title": "JPEG quantization table anomalies"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Audio steganography: spectrogram analysis with Sonic Visualiser, Audacity"
+        },
+        {
+          "item_index": 9,
+          "item_title": "DTMF tone decoding and audio Morse code"
+        },
+        {
+          "item_index": 10,
+          "item_title": "LSB steganography in WAV audio"
+        },
+        {
+          "item_index": 11,
+          "item_title": "MP3Stego and audio file hiding techniques"
+        },
+        {
+          "item_index": 12,
+          "item_title": "Video steganography: frame extraction and analysis"
+        },
+        {
+          "item_index": 13,
+          "item_title": "Text steganography: whitespace, zero-width characters, Unicode homoglyphs"
+        },
+        {
+          "item_index": 14,
+          "item_title": "Null cipher and acrostic message extraction"
+        },
+        {
+          "item_index": 15,
+          "item_title": "OpenStego and other GUI stego tool detection"
+        },
+        {
+          "item_index": 16,
+          "item_title": "Steganalysis: chi-square test and RS analysis concepts"
+        },
+        {
+          "item_index": 17,
+          "item_title": "Braille and tactile encoding in image challenges"
+        },
+        {
+          "item_index": 18,
+          "item_title": "Color channel manipulation and palette-based hiding"
+        }
+      ]
+    },
+    {
+      "chapter_index": 32,
+      "chapter_title": "Traffic Analysis",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Wireshark fundamentals: capture, display filters, follow stream"
+        },
+        {
+          "item_index": 2,
+          "item_title": "tcpdump for command-line packet capture and filtering"
+        },
+        {
+          "item_index": 3,
+          "item_title": "tshark for scriptable pcap analysis"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Protocol identification and dissection"
+        },
+        {
+          "item_index": 5,
+          "item_title": "TCP stream reconstruction"
+        },
+        {
+          "item_index": 6,
+          "item_title": "HTTP traffic extraction: credentials, files, sessions"
+        },
+        {
+          "item_index": 7,
+          "item_title": "HTTPS/TLS traffic: decryption with session keys or private keys"
+        },
+        {
+          "item_index": 8,
+          "item_title": "DNS traffic analysis: exfiltration detection, tunneling"
+        },
+        {
+          "item_index": 9,
+          "item_title": "DNS tunneling tools: iodine, dnscat2 identification"
+        },
+        {
+          "item_index": 10,
+          "item_title": "FTP, SMTP, POP3, IMAP credential extraction"
+        },
+        {
+          "item_index": 11,
+          "item_title": "802.11 wireless pcap analysis: WPA handshake capture and cracking"
+        },
+        {
+          "item_index": 12,
+          "item_title": "VoIP and RTP stream reconstruction"
+        },
+        {
+          "item_index": 13,
+          "item_title": "ICMP tunneling detection"
+        },
+        {
+          "item_index": 14,
+          "item_title": "SMB and Kerberos traffic analysis"
+        },
+        {
+          "item_index": 15,
+          "item_title": "Decoding custom and unknown protocols from pcap"
+        }
+      ]
+    },
+    {
+      "chapter_index": 33,
+      "chapter_title": "OSINT",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Google dorking: advanced search operators"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Reverse image search: Google Lens, Yandex, TinEye"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Username enumeration: Sherlock, WhatsMyName"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Domain and IP investigation: WHOIS, DNS history, ASN lookup"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Shodan and Censys for internet-exposed asset discovery"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Email investigation: header analysis, breach databases"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Social media OSINT: Twitter/X, LinkedIn, Instagram metadata"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Geolocation from image EXIF and visual landmark analysis"
+        },
+        {
+          "item_index": 9,
+          "item_title": "GeoGuessr-style visual geolocation techniques"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Wayback Machine and web archive investigation"
+        },
+        {
+          "item_index": 11,
+          "item_title": "Pastebin and code repository secret hunting"
+        },
+        {
+          "item_index": 12,
+          "item_title": "GitHub OSINT: commit history, deleted content, user correlations"
+        },
+        {
+          "item_index": 13,
+          "item_title": "Certificate transparency logs: crt.sh"
+        },
+        {
+          "item_index": 14,
+          "item_title": "Phone number OSINT: carrier lookup, breach exposure"
+        },
+        {
+          "item_index": 15,
+          "item_title": "Dark web OSINT concepts and Tor directory services"
+        },
+        {
+          "item_index": 16,
+          "item_title": "Maltego for link analysis and graph-based OSINT"
+        }
+      ]
+    },
+    {
+      "chapter_index": 34,
+      "chapter_title": "Password Cracking",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Hash identification: hashid, hash-identifier, example formats"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Hashcat modes, rules, and attack types"
+        },
+        {
+          "item_index": 3,
+          "item_title": "John the Ripper usage and rule-based cracking"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Dictionary attacks with rockyou.txt and custom wordlists"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Rule-based mutations: hashcat rules, john rules"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Mask attacks and brute-force with keyspace estimation"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Combinator and hybrid attacks"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Rainbow table attacks with rcrack and ophcrack"
+        },
+        {
+          "item_index": 9,
+          "item_title": "GPU acceleration for hashcat"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Extracting hashes from files: zip2john, pdf2john, office2john"
+        },
+        {
+          "item_index": 11,
+          "item_title": "NTLM, NTLMv2, and NetNTLM cracking"
+        },
+        {
+          "item_index": 12,
+          "item_title": "Kerberos AS-REP roasting and TGS roasting hash cracking"
+        },
+        {
+          "item_index": 13,
+          "item_title": "WPA/WPA2 handshake cracking with aircrack-ng and hashcat"
+        },
+        {
+          "item_index": 14,
+          "item_title": "bcrypt and slow hash cracking strategy"
+        },
+        {
+          "item_index": 15,
+          "item_title": "Building and curating targeted wordlists with CeWL and mentalist"
+        }
+      ]
+    },
+    {
+      "chapter_index": 35,
+      "chapter_title": "Machine Exploitation and Penetration Testing Fundamentals",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Penetration testing methodology: recon, scan, exploit, post-exploit"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Network scanning with nmap: host discovery, port scan, service version, OS detection"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Service enumeration: SMB, FTP, SSH, RDP, HTTP"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Vulnerability scanning with OpenVAS and Nessus basics"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Metasploit Framework: search, use, set, run, sessions"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Manual exploitation without Metasploit"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Exploit-DB and searchsploit usage"
+        },
+        {
+          "item_index": 8,
+          "item_title": "CVE research and PoC identification"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Initial foothold: web shell upload, RCE exploitation"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Spawning stable shells: Python pty, socat, rlwrap"
+        }
+      ]
+    },
+    {
+      "chapter_index": 36,
+      "chapter_title": "Post-Exploitation and Privilege Escalation",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Linux enumeration: LinPEAS, LinEnum, manual checklist"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Windows enumeration: WinPEAS, Seatbelt, PowerUp"
+        },
+        {
+          "item_index": 3,
+          "item_title": "SUID/SGID binary abuse for Linux privesc"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Sudo misconfiguration exploitation: GTFOBins"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Writable cron job and PATH hijacking"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Kernel exploit identification and usage"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Token impersonation: Juicy Potato, PrintSpoofer, RoguePotato"
+        },
+        {
+          "item_index": 8,
+          "item_title": "DLL hijacking on Windows"
+        },
+        {
+          "item_index": 9,
+          "item_title": "AlwaysInstallElevated MSI abuse"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Active Directory enumeration: BloodHound, ldapdomaindump"
+        },
+        {
+          "item_index": 11,
+          "item_title": "Kerberoasting and AS-REP roasting"
+        },
+        {
+          "item_index": 12,
+          "item_title": "Pass-the-hash and pass-the-ticket"
+        },
+        {
+          "item_index": 13,
+          "item_title": "Lateral movement techniques: PSExec, WMI, WinRM"
+        },
+        {
+          "item_index": 14,
+          "item_title": "Data exfiltration methods and avoiding detection"
+        }
+      ]
+    },
+    {
+      "chapter_index": 37,
+      "chapter_title": "Sandbox and Jail Escape",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Python sandbox (pyjail) identification and bypass techniques"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Restricted shell (rbash) escape methods"
+        },
+        {
+          "item_index": 3,
+          "item_title": "chroot jail escape techniques"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Docker container escape: privileged mode, mounted sockets"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Kubernetes pod escape concepts"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Seccomp and AppArmor bypass via allowed syscalls"
+        },
+        {
+          "item_index": 7,
+          "item_title": "JavaScript sandbox escapes (vm module bypass in Node.js)"
+        },
+        {
+          "item_index": 8,
+          "item_title": "PHP disable_functions bypass"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Java SecurityManager bypass concepts"
+        },
+        {
+          "item_index": 10,
+          "item_title": "WAF bypass for web-based sandbox challenges"
+        },
+        {
+          "item_index": 11,
+          "item_title": "Escaping via LD_PRELOAD and environment manipulation"
+        }
+      ]
+    },
+    {
+      "chapter_index": 38,
+      "chapter_title": "Logic Puzzles and Miscellaneous CTF Skills",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Number theory puzzles: modular arithmetic, GCD, prime factoring"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Constraint satisfaction and SMT solving with z3"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Game theory and combinatorial puzzle solving"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Regular expression puzzles and construction"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Quine and self-referential code challenges"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Code golf: solving in fewest bytes/characters"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Esoteric programming language execution and translation"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Polyglot file construction"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Timezone, date, and time format puzzles"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Automated CAPTCHA solving concepts"
+        },
+        {
+          "item_index": 11,
+          "item_title": "Spreadsheet formula exploitation (CSV injection, DDE)"
+        },
+        {
+          "item_index": 12,
+          "item_title": "LaTeX injection"
+        },
+        {
+          "item_index": 13,
+          "item_title": "YAML and TOML deserialization quirks"
+        },
+        {
+          "item_index": 14,
+          "item_title": "Unicode normalization and homoglyph attacks"
+        },
+        {
+          "item_index": 15,
+          "item_title": "Terminal escape code injection"
+        }
+      ]
+    },
+    {
+      "chapter_index": 39,
+      "chapter_title": "CTF Tooling and Environment Mastery",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "pwntools full API: tubes, ELF, ROP, context, gdb integration"
+        },
+        {
+          "item_index": 2,
+          "item_title": "GDB scripting and automation"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Docker for reproducible challenge environments"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Creating and using virtual machines for isolated analysis"
+        },
+        {
+          "item_index": 5,
+          "item_title": "REMnux and FlareVM for malware/forensics work"
+        },
+        {
+          "item_index": 6,
+          "item_title": "KALI Linux and Parrot OS tool ecosystem"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Installing and managing CTF tool collections"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Writing and maintaining personal CTF cheat sheets"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Building custom wordlists and signature databases"
+        },
+        {
+          "item_index": 10,
+          "item_title": "Version control for exploit scripts and notes with git"
+        }
+      ]
+    },
+    {
+      "chapter_index": 40,
+      "chapter_title": "CTF Practice Platforms and Skill Progression",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "PicoCTF for beginner to intermediate training"
+        },
+        {
+          "item_index": 2,
+          "item_title": "HackTheBox: machines, challenges, and Sherlocks"
+        },
+        {
+          "item_index": 3,
+          "item_title": "TryHackMe guided learning paths"
+        },
+        {
+          "item_index": 4,
+          "item_title": "pwn.college for binary exploitation depth"
+        },
+        {
+          "item_index": 5,
+          "item_title": "CryptoHack for cryptography training"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Root-Me challenge archive"
+        },
+        {
+          "item_index": 7,
+          "item_title": "OverTheWire wargames: Bandit, Natas, Leviathan, Narnia"
+        },
+        {
+          "item_index": 8,
+          "item_title": "CTFtime for competition scheduling and team tracking"
+        },
+        {
+          "item_index": 9,
+          "item_title": "Reversing.kr and crackmes.one for RE practice"
+        },
+        {
+          "item_index": 10,
+          "item_title": "ImaginaryCTF and DiceCTF for advanced challenges"
+        },
+        {
+          "item_index": 11,
+          "item_title": "Building a personal CTF lab with intentionally vulnerable VMs"
+        },
+        {
+          "item_index": 12,
+          "item_title": "Participating in live CTFs and post-competition writeup study"
+        }
+      ]
+    }
+  ]
+}

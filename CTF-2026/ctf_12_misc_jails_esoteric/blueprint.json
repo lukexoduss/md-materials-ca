@@ -1,0 +1,643 @@
+{
+  "schema_version": 2,
+  "topic": "CTF 12 — Misc, Jails & Esoteric",
+  "expertise_level": "novice",
+  "learning_goal": "Given a challenge that fits no known category, generate a short list of structural hypotheses, choose the cheapest discriminating experiment, and resolve it — with no more than two dead ends.",
+  "learner_baseline_summary": "Target Expertise Level: novice\nGeneral Background: Computer Science student and software engineer (2-5 years hands-on: async HTTP services, relational schema design and SQL, containerisation/deployment). Broad conceptual map — distributed systems, storage-engine internals, network layering — plus reading-level literacy in economics, accounting, political science, and history. Procedural layer is thin: I can follow and audit expert reasoning, but I cannot write code, derive formulas, or carry a formal proof unaided, because school mathematics and science were studied passively rather than from my own initiative. Treat me as a well-read novice rebuilding production ability from worked examples; do not mistake fluency for mastery. For adversarial security specifically: I have no competitive-CTF history, no debugger or disassembler fluency, and no operated memory model — I can name paging and stack frames but have never traced a return address, found an offset, or written shellcode.\nTopic-Specific Background: Assumes CTF 01, and CTF 06/08 for the jail units. Explicitly the synthesis topic.\nPreferred Notation: No single preference — choose what the content demands: Python for runnable systems examples, shell transcripts for tooling, pseudocode for algorithms, LaTeX ($...$ / $$...$$) for derivations, SQL for data models. For security units prefer exact commands with observed output over prose.\nKnown Foundations: Systems vocabulary: CAP, consistency models, quorums, leader election, replication, Storage engine internals: B-tree vs LSM, write-ahead logging, query planning, Async failure handling: backpressure, idempotency, retries, queues, Network layering: packets vs streams, DNS resolution, TLS as identity + confidentiality, Algorithmic complexity intuition; divide-and-conquer; recognising dynamic programming, Relational modelling and SQL semantics: joins, indexes, normalisation, migrations, Containerisation and deployment: images, logs, stack-trace triage, HTTP request/response, cookies, headers, status codes; CRUD app authoring, Reading-level literacy in economics, accounting, political science, and history\nDo NOT Assume (teach from scratch if needed): Syntax-level code recall — I audit code but cannot write it unaided; make me produce it, never assume it, Manual derivation of formulas, Algebraic manipulation beyond rearranging a single equation, Calculus as an active tool (limits, derivatives, integrals), Probability and statistics formalism (distributions, estimators, hypothesis tests), Formal proof technique and abstraction hierarchies, Tutorial-style step-following that never requires unaided production, The OS process and memory model as an OPERATED model: stack frames, return addresses, calling conventions, syscalls as executable objects. I can name them; I have never traced or manipulated them. Re-derive from a concrete binary trace before relying on any of it., Assembly or instruction-set fluency of any kind, C-level pointer debugging (gdb, core dumps, `valgrind`), Filesystem, disk-image, or memory-image internals, Command-line forensics/RE tool fluency (Volatility, tshark, Ghidra, pwndbg), Offensive-web methodology (I have built apps, never exploited them), Firmware, MCU, UART/JTAG, or ARM/MIPS exposure, Any competitive-CTF mechanics: jeopardy scoring, flag format, triage, timeboxing, Review by re-reading. A prerequisite is 'refreshed' only when I have re-derived it from a concrete artifact and passed an unassisted production check. Passive re-reading of something I can already follow produces recall fluency, not storage strength.\nDomain [Misc Challenges | novice]: known=none specified (No esolang, sandbox, or puzzle-solving exposure. The topic's value is a hypothesis-generation routine, so teach dimensions (representation, encoding, state, timing, semantics) not tricks.)",
+  "assumed_prerequisites": [
+    "CTF01: classical crypto primitives (XOR, stream ciphers, basic RSA) as a recognizable 'this is crypto' signature",
+    "CTF06: sandbox/jail fundamentals (chroot, restricted-Python builtins, seccomp-bpf, container escape primitives)",
+    "CTF08: static/dynamic RE triage (file/strings/objdump, ELF structure) and an operated stack-frame/calling-convention model"
+  ],
+  "pretraining_gaps": [
+    "No prior exposure to esoteric/golfing programming languages or custom VM bytecode as an artifact class",
+    "No prior exposure to puzzle/logic-challenge recognition distinct from crypto, stego, RE, network, or binary-exploitation signatures",
+    "No vocabulary for reasoning about uncertainty or hypothesis elimination without formal probability — the course's own discriminating-experiment heuristic must be built informally from scratch",
+    "Sandbox/jail primitives from CTF06/08 have been taught as a destination to reach, not yet exercised as one ranked hypothesis among several under time pressure"
+  ],
+  "chapters": [
+    {
+      "id": "ch00",
+      "chapter_index": 0,
+      "title": "Substrate Refresh: Jails, Esolangs, and Framing Uncertainty",
+      "summary": "Before hypotheses can be ranked, the learner needs raw recognition literacy for alien syntax and a re-derived (not recalled) jail boundary model.",
+      "is_pretraining": true,
+      "items": [
+        {
+          "id": "ch00.it01",
+          "item_index": 1,
+          "title": "Esoteric Representation Primer: Recognizing Alien Syntax Without Fluency",
+          "knowledge_type": "conceptual",
+          "prerequisites": [],
+          "concepts_introduced": [
+            "Esoteric language",
+            "syntax-as-fingerprint recognition",
+            "Turing-completeness as the only guarantee"
+          ],
+          "target_mental_model": "Learner can look at an unfamiliar character stream and determine it is a restricted computational notation rather than ciphertext or data, using alphabet-size and repetition cues, without needing to read or write the language.",
+          "likely_misconceptions": [
+            "An unfamiliar syntax must be a cipher or encoding needing decoding, rather than an executable instruction set in a non-English alphabet",
+            "Solving an esoteric-language challenge requires learning the language, rather than recognizing the pattern and using an interpreter"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it02",
+          "item_index": 2,
+          "title": "Jail Primitive Recall Check: Re-Deriving Chroot/Seccomp/Restricted-Eval From a Concrete Escape",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "CTF06: sandbox/jail fundamentals (chroot, restricted-Python builtins, seccomp-bpf, container escape primitives)",
+            "CTF08: static/dynamic RE triage (file/strings/objdump, ELF structure) and an operated stack-frame/calling-convention model"
+          ],
+          "concepts_introduced": [
+            "sandbox escape primitive recall",
+            "restricted-eval boundary",
+            "capability/syscall filter boundary"
+          ],
+          "target_mental_model": "Given a concrete jailed-shell transcript, the learner re-derives (not recalls from memory) which boundary is in force — filesystem, syscall, or language — by testing boundary behavior directly rather than reciting a CTF06/08 bypass.",
+          "likely_misconceptions": [
+            "Jail escapes are solved by remembering a bypass payload from CTF06/08 rather than probing the specific boundary in front of you",
+            "A restricted Python shell and a seccomp filter are the same kind of restriction and take the same bypass"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch00.it03",
+          "item_index": 3,
+          "title": "Framing Uncertainty Without Formulas: Hypothesis Elimination as a Counting Game",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch00.it01",
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "hypothesis set",
+            "discriminating experiment",
+            "elimination count (informal information gain)"
+          ],
+          "target_mental_model": "Without any probability formalism, the learner chooses between two candidate tests by asking which one, win or lose, cuts the remaining hypothesis list in half or more — a plain counting heuristic standing in for information gain.",
+          "likely_misconceptions": [
+            "Information gain requires computing an entropy formula",
+            "The best first experiment is the one most likely to succeed, rather than the one that is cheapest and still rules out the most hypotheses regardless of outcome"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch01",
+      "chapter_index": 1,
+      "title": "The Dimension Framework: From Category to Mechanism",
+      "summary": "Misc challenges are solved by naming the mechanism dimension in play, not by matching a category.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch01.it01",
+          "item_index": 1,
+          "title": "Why Misc Has No Native Substrate: Reframing Category as Mechanism",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "category-less challenge",
+            "mechanism dimension",
+            "artifact-first triage"
+          ],
+          "target_mental_model": "Learner stops asking 'what category is this' and instead asks 'which of a small fixed set of mechanism dimensions explains this artifact's behavior.'",
+          "likely_misconceptions": [
+            "Misc challenges are an arbitrary grab-bag with no transferable method",
+            "Every misc challenge must be some known trick from a writeup you haven't seen yet"
+          ],
+          "spiral_links": [
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it02",
+          "item_index": 2,
+          "title": "Representation vs Encoding: What It Is vs How It's Wrapped",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it01"
+          ],
+          "concepts_introduced": [
+            "representation layer",
+            "encoding layer",
+            "nested-encoding chain"
+          ],
+          "target_mental_model": "Learner separates 'the underlying data type or format' (representation) from 'the reversible wrapper(s) applied to it' (encoding), and predicts that peeling one encoding layer may expose another.",
+          "likely_misconceptions": [
+            "Representation and encoding are the same question",
+            "Once one encoding layer is peeled, the artifact must now be in its final form"
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it03",
+          "item_index": 3,
+          "title": "State, Timing, and Semantics: The Three Behavioral Dimensions",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "state dependence",
+            "timing channel",
+            "semantic transform"
+          ],
+          "target_mental_model": "Learner distinguishes challenges whose answer depends on accumulated state, on elapsed/relative time, or on a deterministic black-box transformation of input to output — three distinct dimensions beyond static representation and encoding.",
+          "likely_misconceptions": [
+            "All misc challenges are static files to be decoded, ignoring state/timing/semantics as live-interaction dimensions",
+            "Timing and state are the same dimension because both involve 'something changing'"
+          ],
+          "spiral_links": [
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch01.it04",
+          "item_index": 4,
+          "title": "Generating a Hypothesis Set From a Cold Artifact",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it03",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "artifact triage checklist",
+            "hypothesis set generation",
+            "dimension-to-signal mapping"
+          ],
+          "target_mental_model": "Given an unlabeled artifact, the learner produces a ranked list of 3–5 dimension hypotheses, each tied to a specific observable signal in the artifact, before running any tool.",
+          "likely_misconceptions": [
+            "The first plausible-looking hypothesis should be pursued immediately rather than the full set generated first",
+            "A hypothesis list is only useful after a tool has already produced a surprising result"
+          ],
+          "spiral_links": [
+            "ch00.it03",
+            "ch01.it01"
+          ],
+          "estimated_wm_chunks": 4
+        }
+      ]
+    },
+    {
+      "id": "ch02",
+      "chapter_index": 2,
+      "title": "Representation and Encoding in Practice",
+      "summary": "Encoding chains and alien syntaxes are read from evidence — charset, structure, magic bytes — not guesswork.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch02.it01",
+          "item_index": 1,
+          "title": "Recognizing Encoding Chains: Charset, Structure, and Magic Bytes as Evidence",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it02",
+            "ch01.it04"
+          ],
+          "concepts_introduced": [
+            "charset signature",
+            "magic-byte/file-signature check",
+            "entropy-as-evidence (informal)"
+          ],
+          "target_mental_model": "Learner uses observable surface features — restricted character set, repeated structural tokens, file-signature bytes — to decide which single encoding to test next, without computing formal entropy.",
+          "likely_misconceptions": [
+            "High apparent randomness always means encryption rather than compression or a late-stage encoding",
+            "Magic bytes are decorative headers rather than load-bearing evidence for file type"
+          ],
+          "spiral_links": [
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch02.it02",
+          "item_index": 2,
+          "title": "Esoteric and Golfing Languages: Syntax-as-Fingerprint Recognition",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it01",
+            "ch02.it01"
+          ],
+          "concepts_introduced": [
+            "restricted-alphabet syntax fingerprint",
+            "interpreter-substitution strategy",
+            "golfing-language density cue"
+          ],
+          "target_mental_model": "Learner matches an unfamiliar small-alphabet program against known esolang fingerprints and solves by locating or building an interpreter rather than hand-tracing semantics.",
+          "likely_misconceptions": [
+            "Solving an esolang challenge requires understanding its full semantics by hand",
+            "Any program using unusual-looking symbols is necessarily an esolang rather than a minified or obfuscated mainstream language"
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch02.it03",
+          "item_index": 3,
+          "title": "Custom or Undocumented Formats: Differential Analysis Against a Known-Good Sample",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it01"
+          ],
+          "concepts_introduced": [
+            "differential byte comparison",
+            "known-good baseline construction",
+            "field-boundary inference"
+          ],
+          "target_mental_model": "Learner generates a minimal known-good sample in the suspected format and diffs it byte-for-byte against the challenge artifact to infer field boundaries, instead of guessing a format spec.",
+          "likely_misconceptions": [
+            "An undocumented format must first be fully reverse-engineered before any field can be trusted",
+            "Differential analysis only works when you already know the format"
+          ],
+          "spiral_links": [
+            "ch02.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it04",
+          "item_index": 4,
+          "title": "Failed Path: When Encoding Looks Like Crypto",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch02.it01",
+            "ch02.it02",
+            "CTF01: classical crypto primitives (XOR, stream ciphers, basic RSA) as a recognizable 'this is crypto' signature"
+          ],
+          "concepts_introduced": [
+            "encoding/crypto confusion signature",
+            "reversibility-without-key test"
+          ],
+          "target_mental_model": "Learner tests whether an artifact can be undone with no secret key before assuming a high-entropy-looking blob is encrypted, and names the specific feature (fixed alphabet, invertible transform) that falsely resembled ciphertext.",
+          "likely_misconceptions": [
+            "Any high-entropy-looking blob is cryptography and needs a key",
+            "Once 'encoding' is ruled out it's safe to permanently stop checking for further encoding layers"
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch03",
+      "chapter_index": 3,
+      "title": "State and Timing as Hypothesis Classes",
+      "summary": "Some artifacts are not static data at all — they are a process to be interrogated over time or across turns.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch03.it01",
+          "item_index": 1,
+          "title": "Stateful Puzzles: Save States, Replay, and Hidden Persistence",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it03"
+          ],
+          "concepts_introduced": [
+            "persistent hidden state",
+            "replay/save-state probing",
+            "state-reset test"
+          ],
+          "target_mental_model": "Learner recognizes when a challenge's behavior depends on accumulated interaction rather than current input alone, and designs a probe that resets or replays state to isolate the dependency.",
+          "likely_misconceptions": [
+            "Every unexpected output change means the code is non-deterministic, rather than state-dependent",
+            "Restarting the challenge always clears all relevant state"
+          ],
+          "spiral_links": [
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it02",
+          "item_index": 2,
+          "title": "Timing and Side-Channel Signatures in Misc Challenges",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it01"
+          ],
+          "concepts_introduced": [
+            "timing side-channel signature",
+            "repeated-trial averaging (informal)",
+            "response-latency as evidence"
+          ],
+          "target_mental_model": "Learner recognizes when the only distinguishing signal between two inputs is response latency and designs repeated trials to separate a real timing signal from network jitter, without statistical formalism.",
+          "likely_misconceptions": [
+            "A single slow response is sufficient evidence of a timing channel",
+            "Timing channels only exist in cryptographic contexts, not in generic misc services"
+          ],
+          "spiral_links": [
+            "ch03.it01"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch03.it03",
+          "item_index": 3,
+          "title": "Race Conditions and Non-Determinism as a Hypothesis",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch03.it02"
+          ],
+          "concepts_introduced": [
+            "race condition signature",
+            "non-determinism vs hidden state (discrimination)"
+          ],
+          "target_mental_model": "Learner distinguishes a true race condition — outcome depends on execution order under concurrency — from hidden state by checking whether repeated identical requests alone reproduce the variation.",
+          "likely_misconceptions": [
+            "Any inconsistent result between repeated runs is a race condition",
+            "Race conditions can't appear in misc challenges, only in binary exploitation"
+          ],
+          "spiral_links": [
+            "ch03.it01",
+            "ch03.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch04",
+      "chapter_index": 4,
+      "title": "Semantic Transforms and the Jail Synthesis",
+      "summary": "Black-box behavioral puzzles and sandbox escapes are ranked as hypotheses, not assumed as the answer.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch04.it01",
+          "item_index": 1,
+          "title": "Semantic Transform Challenges: Reverse-Engineering a Black-Box Function",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it03",
+            "ch02.it03"
+          ],
+          "concepts_introduced": [
+            "black-box input/output probing",
+            "semantic transform hypothesis",
+            "minimal-pair input design"
+          ],
+          "target_mental_model": "Learner designs a small set of minimally-different inputs to a black-box transform and reads the output deltas to infer the transform's rule, rather than guessing the rule from a single example.",
+          "likely_misconceptions": [
+            "A single input/output pair is enough to infer a general transformation rule",
+            "Semantic transforms are a form of encoding and should be approached with encoding tools (base64 etc.) first"
+          ],
+          "spiral_links": [
+            "ch02.it03",
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch04.it02",
+          "item_index": 2,
+          "title": "Sandbox and Jail Escapes as a Misc Hypothesis, Not a Destination",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it02",
+            "ch04.it01"
+          ],
+          "concepts_introduced": [
+            "jail-as-one-hypothesis reframing",
+            "boundary-probe-before-bypass discipline"
+          ],
+          "target_mental_model": "When an artifact presents an interactive restricted shell, the learner treats 'this is a jail' as one ranked hypothesis to confirm by probing the specific boundary before spending effort recalling a CTF06/08 bypass technique.",
+          "likely_misconceptions": [
+            "Seeing a restricted shell prompt automatically means the solve path is a known jail-break technique from CTF06/08",
+            "All sandbox boundaries yield to the same class of bypass"
+          ],
+          "spiral_links": [
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch04.it03",
+          "item_index": 3,
+          "title": "Failed Path: Mistaking a Semantic Puzzle for a Jail",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch04.it01",
+            "ch04.it02"
+          ],
+          "concepts_introduced": [
+            "jail/semantic-puzzle confusion signature",
+            "interactive-prompt misread"
+          ],
+          "target_mental_model": "Learner names the specific surface feature — an interactive prompt that merely echoes or transforms input, with no underlying OS shell — that makes a semantic-transform challenge superficially resemble a jail, and the test that tells them apart.",
+          "likely_misconceptions": [
+            "Any interactive text prompt that restricts input is a sandbox jail",
+            "If the obvious jail-break payload fails, the challenge must be an unusually hardened jail rather than a different dimension entirely"
+          ],
+          "spiral_links": [
+            "ch04.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch05",
+      "chapter_index": 5,
+      "title": "Cheapest Discriminating Experiments",
+      "summary": "The course's core transferable skill: ranking and spending experiments to resolve hypotheses in minimum moves.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch05.it01",
+          "item_index": 1,
+          "title": "Ranking Hypotheses by Elimination Power: The Cheapest-Experiment Heuristic",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it04",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "cost-vs-elimination tradeoff",
+            "cheapest-first ordering",
+            "experiment ranking table"
+          ],
+          "target_mental_model": "Given a ranked hypothesis list, the learner orders candidate experiments by (cheap to run) × (eliminates many hypotheses at once), running the cheapest high-elimination test first rather than the test most likely to directly produce the flag.",
+          "likely_misconceptions": [
+            "The right experiment to run first is the one most likely to work, not the one that eliminates the most regardless of outcome",
+            "Expensive or slow tools should be tried early because they are 'thorough'"
+          ],
+          "spiral_links": [
+            "ch01.it04",
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch05.it02",
+          "item_index": 2,
+          "title": "Designing a Single Experiment That Kills Multiple Hypotheses at Once",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it01"
+          ],
+          "concepts_introduced": [
+            "compound discriminating test",
+            "overlapping-signal design"
+          ],
+          "target_mental_model": "Learner constructs one test whose possible outcomes each separately rule out a different subset of the current hypothesis list, instead of one test per hypothesis.",
+          "likely_misconceptions": [
+            "Each hypothesis needs its own dedicated test",
+            "A test that doesn't directly confirm the true hypothesis was wasted effort"
+          ],
+          "spiral_links": [
+            "ch05.it01"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch05.it03",
+          "item_index": 3,
+          "title": "Timeboxing and the Two-Dead-End Rule",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it02"
+          ],
+          "concepts_introduced": [
+            "timebox-per-hypothesis",
+            "two-dead-end abandonment rule",
+            "re-triage trigger"
+          ],
+          "target_mental_model": "Learner sets a concrete time budget per hypothesis and commits in advance to re-triaging the entire hypothesis set, not just the next item on the list, after two confirmed dead ends.",
+          "likely_misconceptions": [
+            "After a dead end, the next-ranked hypothesis on the original list is automatically correct",
+            "Spending more time on a promising-feeling hypothesis is justified even past the timebox"
+          ],
+          "spiral_links": [
+            "ch05.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it04",
+          "item_index": 4,
+          "title": "Worked Full Cycle: Cold Artifact to Resolution in Two Dead Ends or Fewer",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it03",
+            "ch04.it03",
+            "ch03.it03",
+            "ch02.it04"
+          ],
+          "concepts_introduced": [
+            "end-to-end hypothesis cycle",
+            "dead-end accounting"
+          ],
+          "target_mental_model": "Learner runs the full loop unaided — generate hypothesis set, rank, run cheapest compound experiment, update/eliminate, re-triage at most twice — on one complete artifact and can narrate each decision point.",
+          "likely_misconceptions": [
+            "The cycle is only needed when the first guess fails, rather than being the default starting procedure every time",
+            "Reaching the flag means the procedure doesn't need to be audited afterward"
+          ],
+          "spiral_links": [
+            "ch05.it01",
+            "ch04.it02",
+            "ch03.it01",
+            "ch02.it01"
+          ],
+          "estimated_wm_chunks": 4
+        }
+      ]
+    },
+    {
+      "id": "ch06",
+      "chapter_index": 6,
+      "title": "Integrated Drill and Transfer",
+      "summary": "The procedure is proven only under time pressure and on an artifact the learner has never been shown.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch06.it01",
+          "item_index": 1,
+          "title": "Timed Mixed-Category Drill: Five Artifacts, One Procedure",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it04"
+          ],
+          "concepts_introduced": [
+            "mixed-category drill",
+            "procedure-under-time-pressure check"
+          ],
+          "target_mental_model": "Learner applies the full hypothesis-generation-and-elimination cycle to several short, unrelated artifacts in sequence within a tight per-artifact timebox, confirming the procedure — not a memorized trick — transfers.",
+          "likely_misconceptions": [
+            "Speed comes from recognizing the specific artifact type faster, rather than from running the ranking procedure more efficiently",
+            "A drill failure means a knowledge gap in one dimension rather than a procedural execution gap"
+          ],
+          "spiral_links": [
+            "ch05.it04"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch06.it02",
+          "item_index": 2,
+          "title": "Novel Transfer Challenge: An Artifact Outside Every Taught Example",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch06.it01"
+          ],
+          "concepts_introduced": [
+            "unaided transfer test",
+            "dimension-checklist application to novelty"
+          ],
+          "target_mental_model": "Learner successfully frames and resolves an artifact matching none of the course's worked examples, demonstrating the five-dimension checklist generalizes beyond the taught cases.",
+          "likely_misconceptions": [
+            "A genuinely novel artifact requires new course material before it can be approached",
+            "Transfer failure on a novel artifact means the framework is incomplete rather than that the wrong dimension was prioritized"
+          ],
+          "spiral_links": [
+            "ch01.it03",
+            "ch06.it01"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch06.it03",
+          "item_index": 3,
+          "title": "Capstone Retrospective: Building a Personal Dimension Checklist",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch06.it02"
+          ],
+          "concepts_introduced": [
+            "personal checklist synthesis",
+            "procedure self-audit"
+          ],
+          "target_mental_model": "Learner produces a condensed, personally-worded version of the five-dimension hypothesis checklist and cheapest-experiment heuristic, and can explain where each past dead end in the course came from using it.",
+          "likely_misconceptions": [
+            "The checklist is the course's wording and must be reproduced verbatim rather than internalized in the learner's own terms",
+            "Retrospective review without re-deriving a worked case counts as refreshing the skill"
+          ],
+          "spiral_links": [
+            "ch05.it01",
+            "ch01.it04",
+            "ch06.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    }
+  ]
+}

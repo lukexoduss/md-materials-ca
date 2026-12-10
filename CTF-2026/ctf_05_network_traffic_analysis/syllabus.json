@@ -1,0 +1,212 @@
+{
+  "topic": "ctf_05_network_traffic_analysis",
+  "label": "CTF 05 — Network Traffic Analysis",
+  "chapters": [
+    {
+      "chapter_index": 0,
+      "chapter_title": "Pretraining: Lab, Bytes, Python, and Triage Rules",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Pinned capture lab and tool roles"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Reading bytes: hex, ASCII, magic numbers, base64"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Producing Python that handles bytes"
+        },
+        {
+          "item_index": 4,
+          "item_title": "CTF mechanics: flag format, triage, timeboxing"
+        }
+      ]
+    },
+    {
+      "chapter_index": 1,
+      "chapter_title": "Capture Anatomy and the Five-Minute Triage",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "What a pcap/pcapng file records"
+        },
+        {
+          "item_index": 2,
+          "item_title": "One frame as nested header bytes"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Three-table triage: protocol hierarchy, conversations, endpoints"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Timed drill: triage one-liner from memory"
+        }
+      ]
+    },
+    {
+      "chapter_index": 2,
+      "chapter_title": "Filters Are the Speed: Display Filters, BPF, and Field Extraction",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Display filter grammar"
+        },
+        {
+          "item_index": 2,
+          "item_title": "BPF capture filters are a different language"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Field extraction and stack-counting pipelines"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Timed drill: write the filter and extractor from memory"
+        }
+      ]
+    },
+    {
+      "chapter_index": 3,
+      "chapter_title": "Streams: Identity, Reassembly, and Finding the Interesting One",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "TCP stream identity and handshake flags"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Reassembly and following a stream"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Ranking streams: UDP flows, asymmetry, first bytes"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Timed drill: find the stream, follow it, decode it"
+        }
+      ]
+    },
+    {
+      "chapter_index": 4,
+      "chapter_title": "Cleartext Protocols: Objects, Files, and Credentials",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "HTTP in captures and object export"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Carving and verifying files from streams"
+        },
+        {
+          "item_index": 3,
+          "item_title": "FTP, Telnet, and mail credentials"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Timed drill: export, carve, verify"
+        }
+      ]
+    },
+    {
+      "chapter_index": 5,
+      "chapter_title": "Encrypted Traffic: Decrypt with Keys, Reason from Metadata",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "What a TLS handshake exposes on the wire"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Decrypting with a key log or an RSA private key"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Metadata-only analysis when no key exists"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Timed drill: decrypt and extract"
+        }
+      ]
+    },
+    {
+      "chapter_index": 6,
+      "chapter_title": "Hidden Channels and Layered Encodings",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Header-field covert channels (ports, TTL, IP ID)"
+        },
+        {
+          "item_index": 2,
+          "item_title": "ICMP payload channels"
+        },
+        {
+          "item_index": 3,
+          "item_title": "DNS tunnelling and exfiltration"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Peeling encodings by recognition"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Timed drill: spot the channel and decode it"
+        }
+      ]
+    },
+    {
+      "chapter_index": 7,
+      "chapter_title": "Scripting the Extraction So It Is Repeatable",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "tshark as a stable shell pipeline"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Scapy parsing with layer guards"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Reassembling a stream in code"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Repeatable extractor structure: inputs, outputs, assertions"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Timed drill: rebuild an extractor from a blank file"
+        }
+      ]
+    },
+    {
+      "chapter_index": 8,
+      "chapter_title": "Capstone: Cold Captures Under the Clock",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Signature-to-technique decision table"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Cold drill A: stream-based extraction"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Cold drill B: encrypted or covert channel"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Post-mortem: failed paths and the filter sheet rebuilt from memory"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "topic": "ctf_12_misc_jails_esoteric",
+  "label": "CTF 12 — Misc, Jails & Esoteric",
+  "chapters": [
+    {
+      "chapter_index": 0,
+      "chapter_title": "Substrate Refresh: Jails, Esolangs, and Framing Uncertainty",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Esoteric Representation Primer: Recognizing Alien Syntax Without Fluency"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Jail Primitive Recall Check: Re-Deriving Chroot/Seccomp/Restricted-Eval From a Concrete Escape"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Framing Uncertainty Without Formulas: Hypothesis Elimination as a Counting Game"
+        }
+      ]
+    },
+    {
+      "chapter_index": 1,
+      "chapter_title": "The Dimension Framework: From Category to Mechanism",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Why Misc Has No Native Substrate: Reframing Category as Mechanism"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Representation vs Encoding: What It Is vs How It's Wrapped"
+        },
+        {
+          "item_index": 3,
+          "item_title": "State, Timing, and Semantics: The Three Behavioral Dimensions"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Generating a Hypothesis Set From a Cold Artifact"
+        }
+      ]
+    },
+    {
+      "chapter_index": 2,
+      "chapter_title": "Representation and Encoding in Practice",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Recognizing Encoding Chains: Charset, Structure, and Magic Bytes as Evidence"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Esoteric and Golfing Languages: Syntax-as-Fingerprint Recognition"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Custom or Undocumented Formats: Differential Analysis Against a Known-Good Sample"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Failed Path: When Encoding Looks Like Crypto"
+        }
+      ]
+    },
+    {
+      "chapter_index": 3,
+      "chapter_title": "State and Timing as Hypothesis Classes",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Stateful Puzzles: Save States, Replay, and Hidden Persistence"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Timing and Side-Channel Signatures in Misc Challenges"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Race Conditions and Non-Determinism as a Hypothesis"
+        }
+      ]
+    },
+    {
+      "chapter_index": 4,
+      "chapter_title": "Semantic Transforms and the Jail Synthesis",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Semantic Transform Challenges: Reverse-Engineering a Black-Box Function"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Sandbox and Jail Escapes as a Misc Hypothesis, Not a Destination"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Failed Path: Mistaking a Semantic Puzzle for a Jail"
+        }
+      ]
+    },
+    {
+      "chapter_index": 5,
+      "chapter_title": "Cheapest Discriminating Experiments",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Ranking Hypotheses by Elimination Power: The Cheapest-Experiment Heuristic"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Designing a Single Experiment That Kills Multiple Hypotheses at Once"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Timeboxing and the Two-Dead-End Rule"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Worked Full Cycle: Cold Artifact to Resolution in Two Dead Ends or Fewer"
+        }
+      ]
+    },
+    {
+      "chapter_index": 6,
+      "chapter_title": "Integrated Drill and Transfer",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Timed Mixed-Category Drill: Five Artifacts, One Procedure"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Novel Transfer Challenge: An Artifact Outside Every Taught Example"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Capstone Retrospective: Building a Personal Dimension Checklist"
+        }
+      ]
+    }
+  ]
+}

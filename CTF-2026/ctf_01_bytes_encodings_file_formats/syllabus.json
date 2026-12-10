@@ -1,0 +1,164 @@
+{
+  "topic": "ctf_01_bytes_encodings_file_formats",
+  "label": "CTF 01 — Bytes, Encodings & File Formats",
+  "chapters": [
+    {
+      "chapter_index": 0,
+      "chapter_title": "Lab, Bytes & Tools (Pretraining)",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Lab and CTF Mechanics: Pinned Container, Flag Oracle, Timebox"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Hex, Binary, ASCII and the xxd Layout"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Bytes in Python: bytes vs str, Indexing, Shift and Mask"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Multi-Byte Integers: Endianness and struct"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Shell Inspection Toolkit: file, xxd, strings, head/tail, dd"
+        }
+      ]
+    },
+    {
+      "chapter_index": 1,
+      "chapter_title": "Triage: What Is This Blob?",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Magic Numbers and Signature Tables"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Byte Histograms and Entropy: Text, Compressed, Random"
+        },
+        {
+          "item_index": 3,
+          "item_title": "The 3-Minute Triage, Version 1: Head, Strings, Entropy, Tail"
+        }
+      ]
+    },
+    {
+      "chapter_index": 2,
+      "chapter_title": "Printable Encodings: Bytes in Disguise",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Hex and Percent-Encoding as Transport"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Base64: Six-Bit Regrouping, Padding, Alphabet Variants"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Base32 and Fingerprinting Across Bases"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Keyless vs Keyed: ROT13 and Single-Byte XOR"
+        }
+      ]
+    },
+    {
+      "chapter_index": 3,
+      "chapter_title": "Compression and Archives: Peeling Containers",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Compression as Redundancy Removal: RLE and LZ77 by Hand"
+        },
+        {
+          "item_index": 2,
+          "item_title": "gzip Anatomy: Header, DEFLATE Body, CRC32 and ISIZE Trailer"
+        },
+        {
+          "item_index": 3,
+          "item_title": "zlib, bz2, xz, zstd and Raw DEFLATE: Telling Frames Apart"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Archives vs Compressors: tar, ar and Outermost-First Peeling"
+        }
+      ]
+    },
+    {
+      "chapter_index": 4,
+      "chapter_title": "Reading Structure: Chunks, Directories and Markers",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "PNG Chunk Walking: Length, Type, Data, CRC"
+        },
+        {
+          "item_index": 2,
+          "item_title": "ZIP: Reading From the End"
+        },
+        {
+          "item_index": 3,
+          "item_title": "JPEG Markers and Trailing Data"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Embedded Data and Polyglots: Carving by Signature"
+        }
+      ]
+    },
+    {
+      "chapter_index": 5,
+      "chapter_title": "Repair: Mislabelled, Corrupt and Truncated Files",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Minimal-Edit Header Repair and Validation Loop"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Checksum as Oracle: Recovering a Tampered Field"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Truncation and Streaming Recovery"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Resync on Damaged Chunk Tables"
+        }
+      ]
+    },
+    {
+      "chapter_index": 6,
+      "chapter_title": "Chains and Timed Integration",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "The Peel Loop: Identify, Decode, Re-Identify"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Ambiguity, Order and Backtracking"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Tools as Verifiers: CyberChef Magic Audit"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Timed Triage Drill, Version 2"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Unaided End-to-End Transfer"
+        }
+      ]
+    }
+  ]
+}

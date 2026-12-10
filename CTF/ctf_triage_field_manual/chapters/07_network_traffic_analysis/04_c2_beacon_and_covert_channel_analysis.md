@@ -11,14 +11,14 @@ This category covers identifying command-and-control (C2) traffic and covert exf
 - C2/covert channel traffic rarely announces itself with a recognizable file signature; it is identified by *pattern* — timing regularity, payload size consistency, destination rarity, or protocol misuse.
 - The IO Graph and conversation statistics are the primary diagnostic tools here, not string search.
 
-| Signal | Indicates | Identification Method |
-|---|---|---|
-| Fixed-interval connections to the same external IP | Beaconing C2 | IO Graph with time-bucketed intervals, or `tshark` timestamp diffing |
-| Constant or near-constant packet size on repeated connections | Heartbeat/keepalive beacon | Conversation stats, packet length column |
-| High-entropy payload in a protocol that shouldn't carry it (ICMP data field, DNS TXT records, unusual HTTP header values) | Covert exfiltration channel | Payload entropy check, manual field inspection |
-| DNS queries with abnormally long or high-entropy subdomain labels | DNS tunneling | `tshark -Y dns` field dump, visual inspection or entropy scoring |
-| Traffic to a rare/single-use destination IP compared to the rest of the capture | Suspicious outbound connection | Conversation list sorted by packet/byte count, look for statistical outliers |
-| User-Agent string that is unusual, missing, or hardcoded/generic (e.g., default library UA) | Malware HTTP-based C2 | `tshark -Y http.request` field dump on `http.user_agent` |
+| Signal                                                                                                                    | Indicates                      | Identification Method                                                        |
+| ------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
+| Fixed-interval connections to the same external IP                                                                        | Beaconing C2                   | IO Graph with time-bucketed intervals, or `tshark` timestamp diffing         |
+| Constant or near-constant packet size on repeated connections                                                             | Heartbeat/keepalive beacon     | Conversation stats, packet length column                                     |
+| High-entropy payload in a protocol that shouldn't carry it (ICMP data field, DNS TXT records, unusual HTTP header values) | Covert exfiltration channel    | Payload entropy check, manual field inspection                               |
+| DNS queries with abnormally long or high-entropy subdomain labels                                                         | DNS tunneling                  | `tshark -Y dns` field dump, visual inspection or entropy scoring             |
+| Traffic to a rare/single-use destination IP compared to the rest of the capture                                           | Suspicious outbound connection | Conversation list sorted by packet/byte count, look for statistical outliers |
+| User-Agent string that is unusual, missing, or hardcoded/generic (e.g., default library UA)                               | Malware HTTP-based C2          | `tshark -Y http.request` field dump on `http.user_agent`                     |
 
 ### Decision Tree: Covert Channel Diagnosis Path
 

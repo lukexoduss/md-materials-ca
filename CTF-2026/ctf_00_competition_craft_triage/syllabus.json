@@ -1,0 +1,166 @@
+{
+  "topic": "ctf_00_competition_craft_triage",
+  "label": "CTF 00 — Competition Craft & Triage",
+  "chapters": [
+    {
+      "chapter_index": 0,
+      "chapter_title": "Pretraining: Numbers and Commands You Must Produce Unaided",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Expected Value and Points per Hour"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Estimating p from Base Rates"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Producing a Triage Calculator in Python"
+        },
+        {
+          "item_index": 4,
+          "item_title": "First-90-Seconds Artifact Fingerprinting"
+        }
+      ]
+    },
+    {
+      "chapter_index": 1,
+      "chapter_title": "The Jeopardy Game: Scoreboard, Flags, and Points",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Anatomy of a Jeopardy Scoreboard"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Static vs Dynamic Scoring and Tie-Breaks"
+        },
+        {
+          "item_index": 3,
+          "item_title": "The Team-Hour Budget and the Objective"
+        }
+      ]
+    },
+    {
+      "chapter_index": 2,
+      "chapter_title": "Category Recognition from Surface Cues",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Remote-Service Family: Web and Pwn Cues"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Offline-Artifact Family: Reversing, Forensics, and Stego Cues"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Crypto and Catch-All Cues: Crypto, Misc, OSINT, Hardware"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Classifying Under Ambiguity"
+        }
+      ]
+    },
+    {
+      "chapter_index": 3,
+      "chapter_title": "Expected-Value Bucketing",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Difficulty Signals from the Scoreboard"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Difficulty Signals from the Statement and Artifact"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Team-Fit Multiplier and the Four Buckets"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Bucketing 25 Statements in Ten Minutes"
+        }
+      ]
+    },
+    {
+      "chapter_index": 4,
+      "chapter_title": "Starting Order and Team Allocation",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Ratio Ordering as Fractional Knapsack"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Four-Person Allocation and Claim Protocol"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Writing the Starting Order"
+        }
+      ]
+    },
+    {
+      "chapter_index": 5,
+      "chapter_title": "Kill Criteria and Abandon Discipline",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Sunk Cost and the Timebox Rule"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Progress versus Activity"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Kill, Park, or Hand Off"
+        }
+      ]
+    },
+    {
+      "chapter_index": 6,
+      "chapter_title": "The Live Re-Triage Loop",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "The Loop and Its Triggers"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Rivals' Solves as Evidence"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Endurance and Endgame"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Capstone: 20-Minute Unaided Triage"
+        }
+      ]
+    },
+    {
+      "chapter_index": 7,
+      "chapter_title": "Autopsy and the Reusable Solve-Log",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Autopsy of a Solve or an Abandon"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Calibration Table"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Emit the Reusable Solve-Log Template"
+        }
+      ]
+    }
+  ]
+}

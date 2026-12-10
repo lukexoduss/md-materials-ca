@@ -11,14 +11,14 @@ DNS tunneling abuses the DNS protocol's near-universal outbound allowance (rarel
 - Legitimate DNS traffic has predictable structure: short, human-readable labels, a limited set of queried domains, and standard record types (A, AAAA, MX, NS).
 - Tunneling traffic breaks one or more of these norms — label content, label length, query volume, or record type usage.
 
-| Signal | Indicates | Identification Method |
-|---|---|---|
-| Subdomain labels that are long, high-entropy, or clearly encoded (Base32/Base64-looking) | Data encoded into the query itself (client→server direction) | `tshark -Y dns` field dump, visual/entropy inspection |
-| Very high query count to the same base/apex domain | Tunneling session (many small chunks) | `tshark -z dns,tree` or grouped `dns.qry.name` count |
-| TXT record responses with unusually large or encoded content | Data returned in the response (server→client direction) | Filter on `dns.resp.type==16` (TXT) |
-| NULL record type usage (rare in legitimate traffic) | Strong tunneling indicator — NULL records have no standard legitimate use in typical CTF network contexts | Filter on `dns.resp.type==10` |
-| CNAME chains that look encoded rather than referencing real infrastructure | Alternate exfil/C2 channel via CNAME | Filter on `dns.resp.type==5` |
-| Queries to a domain not resolvable/registered in reality (often visible if internet access were available, or simply thematically odd in-challenge) | Attacker-controlled tunneling domain | Manual inspection of base domain across all queries |
+| Signal                                                                                                                                              | Indicates                                                                                                 | Identification Method                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Subdomain labels that are long, high-entropy, or clearly encoded (Base32/Base64-looking)                                                            | Data encoded into the query itself (client→server direction)                                              | `tshark -Y dns` field dump, visual/entropy inspection |
+| Very high query count to the same base/apex domain                                                                                                  | Tunneling session (many small chunks)                                                                     | `tshark -z dns,tree` or grouped `dns.qry.name` count  |
+| TXT record responses with unusually large or encoded content                                                                                        | Data returned in the response (server→client direction)                                                   | Filter on `dns.resp.type==16` (TXT)                   |
+| NULL record type usage (rare in legitimate traffic)                                                                                                 | Strong tunneling indicator — NULL records have no standard legitimate use in typical CTF network contexts | Filter on `dns.resp.type==10`                         |
+| CNAME chains that look encoded rather than referencing real infrastructure                                                                          | Alternate exfil/C2 channel via CNAME                                                                      | Filter on `dns.resp.type==5`                          |
+| Queries to a domain not resolvable/registered in reality (often visible if internet access were available, or simply thematically odd in-challenge) | Attacker-controlled tunneling domain                                                                      | Manual inspection of base domain across all queries   |
 
 ### Decision Tree: DNS Tunneling Diagnosis Path
 

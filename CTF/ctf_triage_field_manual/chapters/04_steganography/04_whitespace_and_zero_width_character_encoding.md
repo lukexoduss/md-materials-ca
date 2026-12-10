@@ -14,7 +14,7 @@ Whitespace and zero-width character steganography hides data by encoding it into
 
 **Key Points**
 - No special magic bytes to check — any plain text file, source file, or text-bearing document is a candidate
-- The tell is usually structural: lines with unexpected trailing whitespace, inconsistent line lengths in a hex/byte view, or an unusually high character count relative to visible content
+- The tell is **usually** structural: lines with unexpected trailing whitespace, inconsistent line lengths in a hex/byte view, or an unusually high character count relative to visible content
 - Copy-pasting suspicious text into a plain hex viewer or byte-count tool immediately surfaces invisible characters that visual inspection alone will miss
 
 **Tool-and-Command Cheatsheet**

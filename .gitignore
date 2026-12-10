@@ -1,0 +1,6 @@
+epubs/
+pdfs/
+*.epub
+*.pdf
+.obsidian/
+.DS_Store

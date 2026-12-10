@@ -1,0 +1,222 @@
+{
+  "topic": "ctf_08_reverse_engineering",
+  "label": "CTF 08 — Reverse Engineering",
+  "chapters": [
+    {
+      "chapter_index": 0,
+      "chapter_title": "Pretraining: Bytes, Bits, Integers and a Solver You Can Write",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Bytes, Hex and ASCII by Hand"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Bitwise Operations and the XOR Involution"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Fixed-Width Integers and Little-Endian Layout"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Reading a Small C Program: Strings, Pointers, argv"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Writing a Byte-Level Solver in Python, Unaided"
+        }
+      ]
+    },
+    {
+      "chapter_index": 1,
+      "chapter_title": "First Contact: Identify, Interrogate, Triage",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Build-Your-Own Target: gcc, ELF and Exit Status"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Artifact Identification: file, hashes and the Triage Fork"
+        },
+        {
+          "item_index": 3,
+          "item_title": "strings, ltrace and strace: Black-Box Interrogation"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Sections, Symbols and Where Constants Live"
+        }
+      ]
+    },
+    {
+      "chapter_index": 2,
+      "chapter_title": "The Debugger as Microscope: Operating the Machine",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "gdb Mechanics: Break, Run, Step, Inspect"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Examining Memory: x/ Formats, Endianness and the Load Base"
+        },
+        {
+          "item_index": 3,
+          "item_title": "An Instruction Is Bytes: rip, Opcodes and Disassembly as Lookup"
+        }
+      ]
+    },
+    {
+      "chapter_index": 3,
+      "chapter_title": "Reading x86-64 as State Transitions",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Data Movement: mov, movzx, lea and Memory Operands"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Arithmetic, Bitwise Instructions and the Flags They Set"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Compare, Branch and the Loop Back-Edge"
+        }
+      ]
+    },
+    {
+      "chapter_index": 4,
+      "chapter_title": "Stack, Calls and Calling Convention — Derived from a Live Trace",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "push, pop, call, ret: Watching the Return Address Move"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Frames: Prologue, Epilogue and Locals at Negative Offsets"
+        },
+        {
+          "item_index": 3,
+          "item_title": "System V AMD64 Calling Convention: Who Holds the Arguments"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Tracing a Complete Flag Check from Input to Verdict"
+        }
+      ]
+    },
+    {
+      "chapter_index": 5,
+      "chapter_title": "Static Analysis: The Disassembler and Decompiler as Accelerators",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Ghidra Orientation: Import, Analyse, Navigate"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Finding main in a Stripped Binary"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Backward Slicing from the Failure String"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Decompiler as Hypothesis Generator: Where It Lies"
+        }
+      ]
+    },
+    {
+      "chapter_index": 6,
+      "chapter_title": "Dynamic Analysis Toolkit: Watch, Patch, Script",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Targeted Breakpoints and Watchpoints"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Bypass vs Understanding: Patching and Hooking"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Scripted Debugging and the Instruction-Count Oracle"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Anti-Debugging Encounters: ptrace Self-Checks and Timing"
+        }
+      ]
+    },
+    {
+      "chapter_index": 7,
+      "chapter_title": "Recovering Check Logic and Reimplementing It",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Transform-Then-Compare Checks: Invert the Per-Byte Transform"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Position-Dependent Transforms, Accumulators and Permutations"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Constraint Solving with z3: Declare, Don't Derive"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Reimplement and Differential-Test the Check"
+        }
+      ]
+    },
+    {
+      "chapter_index": 8,
+      "chapter_title": "Hostile and Non-Native Targets: Packers, Runtime Decoding, Bytecode, VMs",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Packed Binaries: Recognise, Unpack, Dump"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Runtime-Decoded Secrets: Break After the Decode"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Bytecode Targets: Python, Java and .NET Under the Same Triage"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Control-Flow Obfuscation and a Toy Custom VM"
+        }
+      ]
+    },
+    {
+      "chapter_index": 9,
+      "chapter_title": "Capstone: The Unseen Binary Under a Clock",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "The RE Triage Protocol and Timebox Rules"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Guided Capstone: Full Pipeline on a Retired Binary"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Unaided Cold-Start on an Unseen Binary"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Spiral Audit: Re-Derive the Stack and Calling Convention Unaided"
+        }
+      ]
+    }
+  ]
+}

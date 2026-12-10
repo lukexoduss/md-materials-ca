@@ -1,0 +1,806 @@
+{
+  "schema_version": 2,
+  "topic": "CTF 00 — Competition Craft & Triage",
+  "expertise_level": "novice",
+  "learning_goal": "Given an unseen jeopardy scoreboard and 25 fresh challenge statements at mixed difficulty, classify each into a category and an expected-value bucket, pick a starting order for a four-person all-rounder team, and state a kill criterion — in under 20 minutes, unaided.",
+  "learner_baseline_summary": "Target Expertise Level: novice\nGeneral Background: Computer Science student and software engineer (2-5 years hands-on: async HTTP services, relational schema design and SQL, containerisation/deployment). Broad conceptual map — distributed systems, storage-engine internals, network layering — plus reading-level literacy in economics, accounting, political science, and history. Procedural layer is thin: I can follow and audit expert reasoning, but I cannot write code, derive formulas, or carry a formal proof unaided, because school mathematics and science were studied passively rather than from my own initiative. Treat me as a well-read novice rebuilding production ability from worked examples; do not mistake fluency for mastery. For adversarial security specifically: I have no competitive-CTF history, no debugger or disassembler fluency, and no operated memory model — I can name paging and stack frames but have never traced a return address, found an offset, or written shellcode.\nTopic-Specific Background: No prior CTF exposure. Assume only that the learner can read a terminal and edit a file. This topic owns the scoring model and the triage loop; no later topic may re-teach them.\nPreferred Notation: No single preference — choose what the content demands: Python for runnable systems examples, shell transcripts for tooling, pseudocode for algorithms, LaTeX ($...$ / $$...$$) for derivations, SQL for data models. For security units prefer exact commands with observed output over prose.\nKnown Foundations: Systems vocabulary: CAP, consistency models, quorums, leader election, replication, Storage engine internals: B-tree vs LSM, write-ahead logging, query planning, Async failure handling: backpressure, idempotency, retries, queues, Network layering: packets vs streams, DNS resolution, TLS as identity + confidentiality, Algorithmic complexity intuition; divide-and-conquer; recognising dynamic programming, Relational modelling and SQL semantics: joins, indexes, normalisation, migrations, Containerisation and deployment: images, logs, stack-trace triage, HTTP request/response, cookies, headers, status codes; CRUD app authoring, Reading-level literacy in economics, accounting, political science, and history\nDo NOT Assume (teach from scratch if needed): Syntax-level code recall — I audit code but cannot write it unaided; make me produce it, never assume it, Manual derivation of formulas, Algebraic manipulation beyond rearranging a single equation, Calculus as an active tool (limits, derivatives, integrals), Probability and statistics formalism (distributions, estimators, hypothesis tests), Formal proof technique and abstraction hierarchies, Tutorial-style step-following that never requires unaided production, The OS process and memory model as an OPERATED model: stack frames, return addresses, calling conventions, syscalls as executable objects. I can name them; I have never traced or manipulated them. Re-derive from a concrete binary trace before relying on any of it., Assembly or instruction-set fluency of any kind, C-level pointer debugging (gdb, core dumps, `valgrind`), Filesystem, disk-image, or memory-image internals, Command-line forensics/RE tool fluency (Volatility, tshark, Ghidra, pwndbg), Offensive-web methodology (I have built apps, never exploited them), Firmware, MCU, UART/JTAG, or ARM/MIPS exposure, Any competitive-CTF mechanics: jeopardy scoring, flag format, triage, timeboxing, Review by re-reading. A prerequisite is 'refreshed' only when I have re-derived it from a concrete artifact and passed an unassisted production check. Passive re-reading of something I can already follow produces recall fluency, not storage strength.\nDomain [Competition Craft | novice]: known=none specified (No competitive-CTF history. Triage, scoring economics, and abandon discipline are the whole content of this topic, not background to it.)",
+  "assumed_prerequisites": [
+    "Read a terminal and edit a file",
+    "Arithmetic: multiplication, division, percentages, rearranging a single equation",
+    "Basic Python reading ability (can follow, not yet write)",
+    "HTTP request/response, cookies, headers, status codes",
+    "Algorithmic complexity intuition; recognising greedy vs dynamic-programming structure"
+  ],
+  "pretraining_gaps": [
+    "Expected value and rate (points per minute) produced by hand, not just recognised",
+    "Turning a gut feeling into a coarse numeric probability using base rates, with no statistical formalism",
+    "Writing a short (about 10 lines) Python scoring and sorting function from a blank file",
+    "First-90-seconds artifact fingerprinting from the shell (file, strings, xxd, archive listing) on Debian/Kali"
+  ],
+  "chapters": [
+    {
+      "id": "ch00",
+      "chapter_index": 0,
+      "title": "Pretraining: Numbers and Commands You Must Produce Unaided",
+      "summary": "Build the arithmetic, estimation, scripting and shell reflexes that every later triage decision silently depends on.",
+      "is_pretraining": true,
+      "items": [
+        {
+          "id": "ch00.it01",
+          "item_index": 1,
+          "title": "Expected Value and Points per Hour",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "Arithmetic: multiplication, division, percentages, rearranging a single equation"
+          ],
+          "concepts_introduced": [
+            "Expected value as p × points",
+            "Rate as EV ÷ minutes",
+            "Opportunity cost of a team-hour"
+          ],
+          "target_mental_model": "Given three hand-written challenge cards (points, guessed p, guessed minutes), the learner computes EV and EV per hour on paper and ranks them. They can state why a 100-point challenge at 0.8 in 20 minutes beats a 500-point challenge at 0.1 in 4 hours. Ends in a scored decision (rank order plus time estimate). Stop and re-triage if the arithmetic needs a calculator more than once per card.",
+          "likely_misconceptions": [
+            "The highest-point challenge is the best use of time",
+            "Two challenges with equal p × points are equally good choices, ignoring their time cost"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it02",
+          "item_index": 2,
+          "title": "Estimating p from Base Rates",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "Solve fraction as base rate (solves ÷ teams)",
+            "Cue-based adjustment in coarse steps",
+            "Coarse probability grid (0.05, 0.1, 0.25, 0.5, 0.75)"
+          ],
+          "target_mental_model": "From a retired scoreboard's published solve counts and team count, the learner derives a base-rate p, then shifts it up or down one grid step for a named cue (source provided, custom protocol, chain wording). They commit to a grid value in under 30 seconds per challenge. They can say what evidence would move the estimate one step. Stop and re-triage if a single estimate takes more than 2 minutes.",
+          "likely_misconceptions": [
+            "A probability needs a distribution or a statistical test before it is usable",
+            "A challenge with zero solves has p = 0 for my team, or the field's solve fraction is my team's p"
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it03",
+          "item_index": 3,
+          "title": "Producing a Triage Calculator in Python",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it01",
+            "ch00.it02",
+            "Basic Python reading ability (can follow, not yet write)"
+          ],
+          "concepts_introduced": [
+            "Function with arguments and a return value",
+            "List of dicts as a scoreboard",
+            "sorted() with a key function"
+          ],
+          "target_mental_model": "From a blank file on a Debian python3 image, the learner writes a function that takes a list of challenge dicts (name, points, p, minutes) and prints them sorted by EV per minute. They run it and compare the output with their hand ranking from ch00.it01. The production check is unaided. Reading the reference solution does not count. Timebox for a novice: 25 minutes. Stop and re-triage if still debugging syntax at minute 25: fall back to a sheet or paper table, since the scoring logic matters and the language does not.",
+          "likely_misconceptions": [
+            "If I can follow this code, I can write it",
+            "sorted() sorts in place, and sorts descending by default"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it04",
+          "item_index": 4,
+          "title": "First-90-Seconds Artifact Fingerprinting",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "Read a terminal and edit a file"
+          ],
+          "concepts_introduced": [
+            "Magic bytes and reading `file` output",
+            "`strings` and `xxd | head` as cheap probes",
+            "Listing archives (`unzip -l`, `tar -tf`) before extracting"
+          ],
+          "target_mental_model": "Given an unknown downloaded file, the learner runs file, xxd | head and strings | head, then names what the artifact is and what it is not. Worked on a retired public artifact such as the picoCTF 2019 Matryoshka doll image, with exact commands, package versions, and observed output on Debian/Kali (file, binutils, unzip are free). The learner can say what the `file` output ruled out and what it still leaves open. Ends in a one-line fingerprint plus a 90-second timebox. Stop and re-triage if the probes disagree with each other: record the disagreement rather than chasing it.",
+          "likely_misconceptions": [
+            "The file extension tells me the real type",
+            "A readable string in the strings output is the solution rather than a lead"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch01",
+      "chapter_index": 1,
+      "title": "The Jeopardy Game: Scoreboard, Flags, and Points",
+      "summary": "Learn the rules of the game being optimised: what a scoreboard shows, how points move, and what the team's scarce resource is.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch01.it01",
+          "item_index": 1,
+          "title": "Anatomy of a Jeopardy Scoreboard",
+          "knowledge_type": "factual",
+          "prerequisites": [
+            "ch00.it04"
+          ],
+          "concepts_introduced": [
+            "Scoreboard fields: category, points, solve count, first-solve time",
+            "Delivery modes: attachment, remote service, or both",
+            "Flag format and submission mechanics: format check, rate limit, wrong-attempt policy"
+          ],
+          "target_mental_model": "Looking at an archived retired scoreboard, the learner reads every field, states what each tells them, and identifies how each challenge is delivered. They can say when a submission would be rejected for format before it ever reaches the checker. They can find the rate-limit and wrong-attempt rules in the event rules page. Ends in a scored decision (which fields feed p and T_est in later units) with a 3-minute timebox to read a full board. Stop and re-triage if the rules page is ambiguous: ask organisers, do not guess.",
+          "likely_misconceptions": [
+            "A flag is any string printed at the end of a program",
+            "Submissions are unlimited, so guessing flag variants is a legitimate strategy"
+          ],
+          "spiral_links": [
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it02",
+          "item_index": 2,
+          "title": "Static vs Dynamic Scoring and Tie-Breaks",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it01",
+            "ch00.it03",
+            "ch01.it01"
+          ],
+          "concepts_introduced": [
+            "Static point value",
+            "Dynamic decay: value falls as solve count rises (linear and logarithmic variants in the CTFd documentation)",
+            "Tie-break by time of last scoring solve"
+          ],
+          "target_mental_model": "Given a dynamic-scoring formula copied from the published CTFd documentation (pin the version), the learner writes a Python function for current value given solves, then predicts what a challenge is worth after 5, 20 and 50 solves. They can say why a late solve is worth less than an early one and why early solvers' points also fall. Ends in a scored decision: value now versus value later feeds the order. Stop and re-triage if the scoreboard's formula is not published: assume decay and treat it as unknown.",
+          "likely_misconceptions": [
+            "Points are fixed once the board is shown, so a 500 stays a 500",
+            "Solving a challenge later costs only time, not points"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it03",
+          "item_index": 3,
+          "title": "The Team-Hour Budget and the Objective",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch00.it01",
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Team-hours as the scarce resource (4 people × event length − sleep)",
+            "Objective: score, rank, or rating, depending on the event",
+            "Marginal value of the next hour"
+          ],
+          "target_mental_model": "For a stated event length, the learner computes usable person-hours after a sleep plan and converts them into a budget of challenge-attempts at a typical timebox. They can state the event's objective in one sentence and say how it changes behaviour (rank-chasing and learning goals pick different challenges). Ends in a scored decision: a stated budget and objective line at the top of the plan. Stop and re-triage if the budget implies fewer than 3 sustained attempts per person: shrink scope, not timeboxes.",
+          "likely_misconceptions": [
+            "The goal is to solve as many challenges as possible",
+            "All event hours are equally valuable"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch02",
+      "chapter_index": 2,
+      "title": "Category Recognition from Surface Cues",
+      "summary": "Classify a challenge by what its artifacts and statement look like, before any technique is attempted.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch02.it01",
+          "item_index": 1,
+          "title": "Remote-Service Family: Web and Pwn Cues",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch00.it04",
+            "ch01.it01",
+            "HTTP request/response, cookies, headers, status codes"
+          ],
+          "concepts_introduced": [
+            "Web cue: URL plus HTTP-visible state such as cookies, headers and page source",
+            "Pwn cue: remote host and port plus an ELF binary",
+            "Source-given versus black-box signal"
+          ],
+          "target_mental_model": "From a statement and its attachment list alone, the learner assigns web or pwn with a stated confidence and names the first artifact they would open. Anchored on retired picoCTF 2019 challenges (Insp3ct0r and Cookies for web, OverFlow 0 for pwn). The failed path: a host:port service assumed to be pwn that is really an oracle or a misc puzzle, killed by the first interaction transcript. Ends in a category label plus a 2-minute classification timebox. Stop and re-triage if the cues conflict: assign two labels (ch02.it04).",
+          "likely_misconceptions": [
+            "Anything with a URL is a web challenge",
+            "Anything with an nc host and port is a binary-exploitation challenge"
+          ],
+          "spiral_links": [
+            "ch00.it04",
+            "ch01.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it02",
+          "item_index": 2,
+          "title": "Offline-Artifact Family: Reversing, Forensics, and Stego Cues",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch00.it04",
+            "ch02.it01"
+          ],
+          "concepts_introduced": [
+            "Reversing cue: a binary or script with no remote service, asking what input it accepts",
+            "Forensics cue: pcap, disk, memory or image with find or recover verbs",
+            "Container/stego cue: a file hidden inside another file"
+          ],
+          "target_mental_model": "Given a mixed handful of attachments, the learner separates reversing from forensics from nested-container puzzles using file output and statement verbs. Anchored on retired picoCTF 2019 challenges (vault-door-1 for reversing, Matryoshka doll and Glory of the Garden for forensics). The failed path: an image assumed to hide steganography when the payload is an appended archive, killed by a listing of the file's contents. Ends in a category label, confidence tag and a 2-minute timebox. Stop and re-triage if neither verb nor artifact shape fits.",
+          "likely_misconceptions": [
+            "Any binary is a pwn challenge",
+            "Any image hides a steganographic payload"
+          ],
+          "spiral_links": [
+            "ch00.it04",
+            "ch02.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it03",
+          "item_index": 3,
+          "title": "Crypto and Catch-All Cues: Crypto, Misc, OSINT, Hardware",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch02.it01",
+            "ch02.it02"
+          ],
+          "concepts_introduced": [
+            "Crypto cue: ciphertext, numbers or scheme source with recover-plaintext wording",
+            "Misc/OSINT cue: no artifact or a public-information question, with unbounded search risk",
+            "Hardware/firmware cue: dumps or schematics that may need a device (flag the free equivalent)"
+          ],
+          "target_mental_model": "The learner recognises crypto challenges by shape (anchored on retired picoCTF 2019 Easy1, a classical cipher), distinguishes bounded from unbounded misc and OSINT work, and labels hardware challenges that need a device the team lacks. They state that unbounded search carries the highest kill risk. Ends in a category label and a timebox, shorter for unbounded categories. Stop and re-triage if no first probe can be named within 3 minutes: bucket it as long-shot.",
+          "likely_misconceptions": [
+            "Crypto challenges always require heavy mathematics",
+            "OSINT is easy because it is just searching the web"
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch02.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it04",
+          "item_index": 4,
+          "title": "Classifying Under Ambiguity",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it01",
+            "ch02.it02",
+            "ch02.it03"
+          ],
+          "concepts_introduced": [
+            "Primary versus secondary category (two-label classification)",
+            "Chain challenges and how they inflate cost",
+            "Confidence tag: sure, likely, guess"
+          ],
+          "target_mental_model": "On a set of 25 retired challenge statements, the learner assigns a primary label, a secondary label where cues conflict, and a confidence tag to each in about 6 minutes. They can explain how a second category raises the time estimate and lowers p. The failed path: forcing one label onto a chain challenge and then budgeting for only one skill. Ends in a labelled table. Stop and re-triage if more than a third of labels are guesses: re-read statements before bucketing.",
+          "likely_misconceptions": [
+            "Every challenge belongs to exactly one category",
+            "A low-confidence classification means the challenge should be skipped"
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch02.it02",
+            "ch02.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch03",
+      "chapter_index": 3,
+      "title": "Expected-Value Bucketing",
+      "summary": "Turn labelled challenges into p, T_est and an A/B/C/D bucket using scoreboard evidence, statement evidence and team fit.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch03.it01",
+          "item_index": 1,
+          "title": "Difficulty Signals from the Scoreboard",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it02",
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Solve count and solve fraction",
+            "Points as the author's unreliable difficulty estimate",
+            "Solve velocity: time since first solve"
+          ],
+          "target_mental_model": "From an archived scoreboard with solve counts and times, the learner ranks challenges by observed difficulty and flags where points and solve count disagree. They can explain why few solves in a niche category does not mean hard. The failed path: trusting point values and skipping a 100-point challenge with a low solve rate. Ends in a per-challenge base-rate p and a 3-minute timebox. Stop and re-triage if the scoreboard hides solve counts: rely on statement signals only (ch03.it02).",
+          "likely_misconceptions": [
+            "Points directly equal difficulty",
+            "Few solves always means the challenge is hard, rather than unpopular or new"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it02",
+          "item_index": 2,
+          "title": "Difficulty Signals from the Statement and Artifact",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it04",
+            "ch03.it01"
+          ],
+          "concepts_introduced": [
+            "Artifact size and complexity proxies, such as source given versus stripped binary",
+            "Step-count wording: chain, multi-stage, two-part",
+            "Free-information signals: hints and provided source"
+          ],
+          "target_mental_model": "Reading a statement and its attachment list, the learner adjusts a base-rate p by one grid step per named cue and states the cue. They can list which signals are reliable and which only look reliable. The failed path: reading a long statement as a hard one when length is only backstory. Ends in an adjusted p and a coarse T_est (15, 30, 60, 120, 240 minutes). Stop and re-triage if two cues push in opposite directions: use the wider T_est.",
+          "likely_misconceptions": [
+            "A longer statement means a harder challenge",
+            "Provided source code always makes a challenge easy"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch02.it04",
+            "ch03.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it03",
+          "item_index": 3,
+          "title": "Team-Fit Multiplier and the Four Buckets",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it01",
+            "ch00.it02",
+            "ch03.it01",
+            "ch03.it02"
+          ],
+          "concepts_introduced": [
+            "Fit multiplier per category from a four-person skill matrix",
+            "Bucket definitions: A quick win, B core, C long shot, D skip, with rate thresholds",
+            "Coarse T_est steps"
+          ],
+          "target_mental_model": "For a team's honest skill matrix (a novice all-rounder team starts with low fit in binary categories), the learner multiplies p by the fit factor, computes EV per minute, and assigns A, B, C or D by threshold. They can explain that D means not now, not unsolvable. They can state the threshold values they chose. Ends in a bucket plus T_est for each challenge, 1 minute per challenge. Stop and re-triage if more than half the board lands in D: recheck whether the fit multipliers are too pessimistic.",
+          "likely_misconceptions": [
+            "An all-rounder team has uniform fit across all categories",
+            "Bucket D means the challenge cannot be solved"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch00.it02",
+            "ch03.it01",
+            "ch03.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it04",
+          "item_index": 4,
+          "title": "Bucketing 25 Statements in Ten Minutes",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it03",
+            "ch02.it04",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "Two-pass bucketing: fast pass, then adjust outliers",
+            "First-impression anchoring bias",
+            "Checking buckets against a retired event's published solve counts"
+          ],
+          "target_mental_model": "On a retired event's 25 statements not used earlier, the learner produces a labelled, bucketed table in 10 minutes unaided, then compares it with the event's actual solve counts and notes the three largest misses. They can name which signal misled them. Ends in a scored decision (bucket table plus misses). Stop and re-triage if the fast pass exceeds 6 minutes: freeze the remaining items as C and move on.",
+          "likely_misconceptions": [
+            "My first impression of a challenge is a reliable estimate",
+            "If my buckets differ from the actual solve counts, the buckets were useless"
+          ],
+          "spiral_links": [
+            "ch00.it03",
+            "ch02.it04",
+            "ch03.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch04",
+      "chapter_index": 4,
+      "title": "Starting Order and Team Allocation",
+      "summary": "Convert a bucketed table into an ordered, assigned, time-boxed plan for four people.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch04.it01",
+          "item_index": 1,
+          "title": "Ratio Ordering as Fractional Knapsack",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it03",
+            "ch03.it03",
+            "Algorithmic complexity intuition; recognising greedy vs dynamic-programming structure"
+          ],
+          "concepts_introduced": [
+            "Sort by EV per minute (greedy by ratio)",
+            "Knapsack analogy and why indivisible tasks break pure greedy",
+            "Unlock and dependency constraints such as staged challenges and shared artifacts"
+          ],
+          "target_mental_model": "Using the ch00.it03 calculator, the learner orders a bucketed board by EV per minute, then adjusts for dependencies and for the last few budget hours where a task no longer fits. The failed path: starting with the highest-point challenge and losing hours. They can say where greedy by ratio is near-optimal and where it fails. Ends in an ordered list plus a time estimate for the top slots. Stop and re-triage if two items tie within 20% of rate: prefer the one with a faster first signal.",
+          "likely_misconceptions": [
+            "Always start with the hardest or highest-point challenge",
+            "Greedy ordering by ratio is optimal when tasks cannot be split"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch00.it03",
+            "ch03.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it02",
+          "item_index": 2,
+          "title": "Four-Person Allocation and Claim Protocol",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it03",
+            "ch04.it01"
+          ],
+          "concepts_introduced": [
+            "One person per category cluster at start",
+            "Pair-versus-solo threshold",
+            "Claim protocol: one visible claim per challenge, with duplication cost"
+          ],
+          "target_mental_model": "From an ordered list, the learner assigns four people to the first slots, states which challenges justify a pair, and writes a one-line claim format. They can say what duplicate work cost the team in a worked example. Ends in a scored decision: an assignment table with timeboxes. Stop and re-triage if two people discover they are on the same challenge: the later claim yields and takes the next slot.",
+          "likely_misconceptions": [
+            "Everyone should attack the highest-value challenge together",
+            "A specialist should only touch their own category"
+          ],
+          "spiral_links": [
+            "ch01.it03",
+            "ch04.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it03",
+          "item_index": 3,
+          "title": "Writing the Starting Order",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it04",
+            "ch04.it01",
+            "ch04.it02"
+          ],
+          "concepts_introduced": [
+            "Order line format: person, challenge, bucket, timebox",
+            "The order as a hypothesis revisited at checkpoints",
+            "Every order line ends in a decision with a time estimate"
+          ],
+          "target_mental_model": "From a bucketed table, the learner writes a complete starting-order sheet for four people in 4 minutes, with a first checkpoint time. They can say what evidence would change each line. Ends in the finished order sheet (the unit's own output). Stop and re-triage if any line lacks a timebox or a checkpoint.",
+          "likely_misconceptions": [
+            "A starting order is a commitment that should not change",
+            "The plan is for the team's comfort rather than a testable estimate"
+          ],
+          "spiral_links": [
+            "ch03.it04",
+            "ch04.it01",
+            "ch04.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch05",
+      "chapter_index": 5,
+      "title": "Kill Criteria and Abandon Discipline",
+      "summary": "Write the stop condition before starting, tell progress from activity, and choose between kill, park and handoff.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch05.it01",
+          "item_index": 1,
+          "title": "Sunk Cost and the Timebox Rule",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it01",
+            "ch04.it03"
+          ],
+          "concepts_introduced": [
+            "Sunk-cost fallacy applied to time already spent",
+            "Timebox = k × T_est, with k about 1.5 to 2 chosen by bucket",
+            "A stop condition pre-committed in writing before starting"
+          ],
+          "target_mental_model": "For an A, B or C challenge, the learner writes a timebox and a stop condition before opening it, then applies the rule to a worked example where 90 minutes were spent and the rate has fallen below the bucket threshold. They can state why remaining expected value, not time spent, drives the decision. Ends in a written kill criterion with a clock time. Stop and re-triage if they catch themselves editing the criterion after starting.",
+          "likely_misconceptions": [
+            "I have spent 90 minutes already, so I must be close",
+            "The timebox is a target to use up"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch04.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it02",
+          "item_index": 2,
+          "title": "Progress versus Activity",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it04",
+            "ch05.it01"
+          ],
+          "concepts_introduced": [
+            "Progress as a new fact that narrows hypotheses",
+            "Killing a hypothesis with one discriminating observation",
+            "Rabbit-hole signatures: tool-hopping, re-running the same step, widening scope"
+          ],
+          "target_mental_model": "Given a log of 45 minutes of attempts on a retired challenge, the learner marks which entries were progress and which were activity, and names the observation that killed the wrong hypothesis. They can say how a negative result counts as progress when it narrows the search. The failed path: trying many tools without a hypothesis. Ends in a go or stop decision with a time estimate to the next checkpoint. Stop and re-triage if two consecutive checkpoints contain no new fact.",
+          "likely_misconceptions": [
+            "Trying many tools in a row is progress",
+            "A negative result is wasted time"
+          ],
+          "spiral_links": [
+            "ch02.it04",
+            "ch05.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it03",
+          "item_index": 3,
+          "title": "Kill, Park, or Hand Off",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it01",
+            "ch05.it02"
+          ],
+          "concepts_introduced": [
+            "Three exits: kill, park with a trigger, hand off to fresh eyes",
+            "Handoff note: killed hypotheses, artifacts, next probe",
+            "Re-queue trigger: hint released, solve-count jump, related challenge appears"
+          ],
+          "target_mental_model": "At a timebox expiry, the learner picks one of three exits using stated criteria and writes a handoff or park note in under 3 minutes that another person could act on cold. They can name the trigger that would put a parked challenge back in the queue. Ends in a scored decision (exit chosen plus re-queue condition). Stop and re-triage if the note cannot name the next probe: the exit should be kill.",
+          "likely_misconceptions": [
+            "Abandoning a challenge means throwing away the notes",
+            "A handoff means explaining everything verbally"
+          ],
+          "spiral_links": [
+            "ch05.it01",
+            "ch05.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch06",
+      "chapter_index": 6,
+      "title": "The Live Re-Triage Loop",
+      "summary": "Keep the plan correct as the scoreboard, the clock and the team change, and prove the whole skill in a 20-minute unaided drill.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch06.it01",
+          "item_index": 1,
+          "title": "The Loop and Its Triggers",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch04.it03",
+            "ch05.it03"
+          ],
+          "concepts_introduced": [
+            "Loop stages: observe, classify, bucket, order, act",
+            "Time-based versus event-based re-triage triggers",
+            "Scoreboard deltas as loop inputs: new challenge, solve jump, hint"
+          ],
+          "target_mental_model": "The learner states the loop, names which stage each trigger re-enters, and re-triages incrementally rather than from scratch. They can say what changes when a new challenge is released and what changes when a solve count jumps. Ends in a decision (re-triage now or at the next checkpoint) with a time estimate for the pass. Stop and re-triage if a loop pass takes more than 10 minutes: only the delta should be processed.",
+          "likely_misconceptions": [
+            "Triage is a one-time opening move",
+            "Re-triage means redoing the whole board"
+          ],
+          "spiral_links": [
+            "ch04.it03",
+            "ch05.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it02",
+          "item_index": 2,
+          "title": "Rivals' Solves as Evidence",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it02",
+            "ch03.it01",
+            "ch06.it01"
+          ],
+          "concepts_introduced": [
+            "Solve-count jumps as an update to p",
+            "Dynamic decay drifting the value of parked challenges",
+            "Information cost: how often to check the board"
+          ],
+          "target_mental_model": "Given two scoreboard snapshots 30 minutes apart from a retired dynamic-scoring event, the learner updates p and value for each changed challenge and decides which parked challenge to re-queue. They can say why checking more often than the checkpoint cadence is a cost, not a benefit. The failed path: assuming that if rivals solved it, it is easy for us. Ends in an updated order with a time estimate. Stop and re-triage if the board is frozen or hidden: fall back on statement signals.",
+          "likely_misconceptions": [
+            "If other teams solved it, it must be easy for us",
+            "Following the crowd is always optimal"
+          ],
+          "spiral_links": [
+            "ch01.it02",
+            "ch03.it01",
+            "ch06.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it03",
+          "item_index": 3,
+          "title": "Endurance and Endgame",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it03",
+            "ch06.it01"
+          ],
+          "concepts_introduced": [
+            "Sleep rotation across 24- and 48-hour events",
+            "Error rate rising with hours awake, treated qualitatively",
+            "Endgame rule: no new starts in the last window unless bucket A"
+          ],
+          "target_mental_model": "For a stated event length, the learner writes a four-person sleep rotation that keeps at least two people awake, and an endgame rule for the final two hours that favours finishing partials over new long shots. They can say what they would do with a half-solved B challenge at the end. Ends in a written rotation and endgame line with times. Stop and re-triage if the rotation leaves the board unattended for more than one checkpoint.",
+          "likely_misconceptions": [
+            "All-nighters maximise points",
+            "The endgame is the time to try long shots"
+          ],
+          "spiral_links": [
+            "ch01.it03",
+            "ch06.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it04",
+          "item_index": 4,
+          "title": "Capstone: 20-Minute Unaided Triage",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it04",
+            "ch04.it03",
+            "ch05.it01",
+            "ch06.it01"
+          ],
+          "concepts_introduced": [
+            "20-minute budget split: read, classify, bucket and order, kill criteria",
+            "One written kill criterion per top-ranked challenge",
+            "Self-check against the retired event's actual solve data"
+          ],
+          "target_mental_model": "On an unseen retired scoreboard with 25 challenge statements (not used in earlier drills), the learner completes classification, bucketing, a starting order for four people and kill criteria in under 20 minutes unaided, then checks the result against actual solve data. This is the direct performance test of the learning goal. Ends in a scored decision with a time estimate per top slot. Stop and re-triage if minute 14 arrives without a complete order: finalise with current buckets and mark unfinished items C.",
+          "likely_misconceptions": [
+            "A longer triage gives a better plan",
+            "Passing the drill once means the skill is stored"
+          ],
+          "spiral_links": [
+            "ch03.it04",
+            "ch04.it03",
+            "ch05.it01",
+            "ch06.it01"
+          ],
+          "estimated_wm_chunks": 4
+        }
+      ]
+    },
+    {
+      "id": "ch07",
+      "chapter_index": 7,
+      "title": "Autopsy and the Reusable Solve-Log",
+      "summary": "Turn every attempt into a structured record, calibrate estimates from it, and emit the template reused for the rest of the arc.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch07.it01",
+          "item_index": 1,
+          "title": "Autopsy of a Solve or an Abandon",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it03",
+            "ch06.it04"
+          ],
+          "concepts_introduced": [
+            "Estimate-versus-actual deltas for time, p and bucket",
+            "Error classification: category miss, difficulty miss, fit miss, discipline miss",
+            "Failed-path record: the wrong hypothesis and its killing evidence"
+          ],
+          "target_mental_model": "After one solved and one abandoned retired challenge, the learner writes an autopsy for each in under 10 minutes, naming the largest estimate error and its class. They can say which error class drives which change to the plan. Ends in one corrective decision with a time estimate for the next attempt. Stop and re-triage if the autopsy blames effort rather than naming a specific estimate.",
+          "likely_misconceptions": [
+            "Autopsies are only for failures",
+            "A miss means I did not try hard enough"
+          ],
+          "spiral_links": [
+            "ch05.it03",
+            "ch06.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it02",
+          "item_index": 2,
+          "title": "Calibration Table",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it02",
+            "ch07.it01"
+          ],
+          "concepts_introduced": [
+            "Bucket hit-rate table: attempts, solves, median time",
+            "Detecting systematic over- or under-optimism",
+            "Update rule for fit multiplier and T_est in coarse steps"
+          ],
+          "target_mental_model": "From 10 logged attempts, the learner builds a hit-rate table by bucket and shifts one fit multiplier or T_est by one grid step where the table disagrees with their estimates. They can say why small samples justify only coarse updates. No statistical formalism is used: counts and steps only. Ends in an updated multiplier or T_est with a stated reason. Stop and re-triage if fewer than 3 attempts exist in a bucket: do not update that bucket.",
+          "likely_misconceptions": [
+            "One missed estimate means the whole estimate method is wrong",
+            "Calibration is meaningless without hundreds of samples"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch07.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it03",
+          "item_index": 3,
+          "title": "Emit the Reusable Solve-Log Template",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it03",
+            "ch07.it01",
+            "ch07.it02"
+          ],
+          "concepts_introduced": [
+            "Solve-log schema: one row per attempt",
+            "Mandatory fields: category, confidence, bucket, p, T_est, timebox, kill criterion, outcome, actual time, wrong hypothesis, killing evidence",
+            "Review cadence: after each event and before the next"
+          ],
+          "target_mental_model": "The learner writes the solve-log template unaided as a CSV or YAML schema, with each field mapped to the earlier unit that produces it, then fills it for two retired challenges (one solved, one killed) and runs the ch07.it02 calibration over the rows. This template is the artifact every later topic reuses. Ends in a completed template plus 2 filled rows. Stop and re-triage if filling a row takes over 5 minutes: remove fields that are not used by a decision.",
+          "likely_misconceptions": [
+            "More fields make a better log",
+            "The log can be filled in from memory after the event"
+          ],
+          "spiral_links": [
+            "ch00.it03",
+            "ch07.it01",
+            "ch07.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    }
+  ]
+}

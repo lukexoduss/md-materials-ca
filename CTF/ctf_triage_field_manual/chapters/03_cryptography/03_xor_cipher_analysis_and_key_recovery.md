@@ -12,12 +12,12 @@ XOR challenges exploit the operation's reversibility and its ubiquity as a "chea
 
 **Diagnostic signal table**
 
-| Observation | Implication |
-|---|---|
-| Entropy ~7.9-8.0 bits/byte, no file magic match | Likely XOR (or other stream cipher) over structured data |
-| Repeating byte patterns at regular intervals | Repeating-key XOR: interval hints at key length |
-| Known file type expected (e.g., PNG, ZIP) but wrong magic bytes | XOR against known-plaintext header is directly recoverable |
-| Ciphertext length matches a known plaintext's expected length | Strong candidate for full known-plaintext key recovery |
+| Observation                                                            | Implication                                                             |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Entropy ~7.9-8.0 bits/byte, no file magic match                        | Likely XOR (or other stream cipher) over structured data                |
+| Repeating byte patterns at regular intervals                           | Repeating-key XOR: interval hints at key length                         |
+| Known file type expected (e.g., PNG, ZIP) but wrong magic bytes        | XOR against known-plaintext header is directly recoverable              |
+| Ciphertext length matches a known plaintext's expected length          | Strong candidate for full known-plaintext key recovery                  |
 | High byte-value frequency at 0x20 (space) equivalent shifted uniformly | Single-byte XOR against English text (space is most frequent character) |
 
 **Command cheatsheet**

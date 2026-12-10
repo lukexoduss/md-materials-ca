@@ -1,4 +1,4 @@
-## Encrypted Traffic and TLS Metadata Analysis
+****## Encrypted Traffic and TLS Metadata Analysis
 
 ### Overview
 
@@ -11,14 +11,14 @@ This category covers what can and cannot be extracted from TLS/SSL traffic in a 
 - The TLS handshake itself (up through `Server Hello`, and in TLS 1.2 up through the certificate exchange) is unencrypted and carries substantial identifying metadata even when application data is opaque.
 - Whether decryption is possible depends entirely on what supplementary material exists — a key log file, the server's private key, or a deliberately weak/vulnerable configuration.
 
-| Visible Without Decryption | Requires Decryption |
-|---|---|
-| TLS version (1.0/1.1/1.2/1.3) | Full request/response bodies |
-| Cipher suite negotiated | HTTP headers beyond what's in SNI/cert |
-| SNI (Server Name Indication) — the hostname requested, sent in cleartext in `Client Hello` | Cookies, auth tokens, form data |
-| Certificate details (subject, issuer, validity, SANs, self-signed status) | Any application-layer payload |
-| JA3/JA3S fingerprint (client/server TLS behavior fingerprint) | — |
-| Packet timing and sizes (enables traffic analysis even without content) | — |
+| Visible Without Decryption                                                                 | Requires Decryption                    |
+| ------------------------------------------------------------------------------------------ | -------------------------------------- |
+| TLS version (1.0/1.1/1.2/1.3)                                                              | Full request/response bodies           |
+| Cipher suite negotiated                                                                    | HTTP headers beyond what's in SNI/cert |
+| SNI (Server Name Indication) — the hostname requested, sent in cleartext in `Client Hello` | Cookies, auth tokens, form data        |
+| Certificate details (subject, issuer, validity, SANs, self-signed status)                  | Any application-layer payload          |
+| JA3/JA3S fingerprint (client/server TLS behavior fingerprint)                              | —                                      |
+| Packet timing and sizes (enables traffic analysis even without content)                    | —                                      |
 
 ### Decision Tree: TLS Analysis Path
 

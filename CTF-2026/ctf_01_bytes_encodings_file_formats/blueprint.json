@@ -1,0 +1,827 @@
+{
+  "schema_version": 2,
+  "topic": "CTF 01 — Bytes, Encodings & File Formats",
+  "expertise_level": "novice",
+  "learning_goal": "Given an unknown blob, determine its true type and structure within 3 minutes using only byte-level inspection, unwind an arbitrary chain of encodings and compressions, and repair a truncated or mislabelled file well enough to extract its payload — unaided, no recipe lookup.",
+  "learner_baseline_summary": "Target Expertise Level: novice\nGeneral Background: Computer Science student and software engineer (2-5 years hands-on: async HTTP services, relational schema design and SQL, containerisation/deployment). Broad conceptual map — distributed systems, storage-engine internals, network layering — plus reading-level literacy in economics, accounting, political science, and history. Procedural layer is thin: I can follow and audit expert reasoning, but I cannot write code, derive formulas, or carry a formal proof unaided, because school mathematics and science were studied passively rather than from my own initiative. Treat me as a well-read novice rebuilding production ability from worked examples; do not mistake fluency for mastery. For adversarial security specifically: I have no competitive-CTF history, no debugger or disassembler fluency, and no operated memory model — I can name paging and stack frames but have never traced a return address, found an offset, or written shellcode.\nTopic-Specific Background: Assumes nothing from other CTF topics; this is the arc's substrate. The learner knows bytes are 8-bit and that extensions lie, and nothing further.\nPreferred Notation: No single preference — choose what the content demands: Python for runnable systems examples, shell transcripts for tooling, pseudocode for algorithms, LaTeX ($...$ / $$...$$) for derivations, SQL for data models. For security units prefer exact commands with observed output over prose.\nKnown Foundations: Systems vocabulary: CAP, consistency models, quorums, leader election, replication, Storage engine internals: B-tree vs LSM, write-ahead logging, query planning, Async failure handling: backpressure, idempotency, retries, queues, Network layering: packets vs streams, DNS resolution, TLS as identity + confidentiality, Algorithmic complexity intuition; divide-and-conquer; recognising dynamic programming, Relational modelling and SQL semantics: joins, indexes, normalisation, migrations, Containerisation and deployment: images, logs, stack-trace triage, HTTP request/response, cookies, headers, status codes; CRUD app authoring, Reading-level literacy in economics, accounting, political science, and history\nDo NOT Assume (teach from scratch if needed): Syntax-level code recall — I audit code but cannot write it unaided; make me produce it, never assume it, Manual derivation of formulas, Algebraic manipulation beyond rearranging a single equation, Calculus as an active tool (limits, derivatives, integrals), Probability and statistics formalism (distributions, estimators, hypothesis tests), Formal proof technique and abstraction hierarchies, Tutorial-style step-following that never requires unaided production, The OS process and memory model as an OPERATED model: stack frames, return addresses, calling conventions, syscalls as executable objects. I can name them; I have never traced or manipulated them. Re-derive from a concrete binary trace before relying on any of it., Assembly or instruction-set fluency of any kind, C-level pointer debugging (gdb, core dumps, `valgrind`), Filesystem, disk-image, or memory-image internals, Command-line forensics/RE tool fluency (Volatility, tshark, Ghidra, pwndbg), Offensive-web methodology (I have built apps, never exploited them), Firmware, MCU, UART/JTAG, or ARM/MIPS exposure, Any competitive-CTF mechanics: jeopardy scoring, flag format, triage, timeboxing, Review by re-reading. A prerequisite is 'refreshed' only when I have re-derived it from a concrete artifact and passed an unassisted production check. Passive re-reading of something I can already follow produces recall fluency, not storage strength.\nDomain [Byte Encodings | novice]: known=Bytes are 8-bit; files have a type independent of their extension (No hex/encoding intuition, no `struct`, no format-spec familiarity. Build from single bytes.)",
+  "assumed_prerequisites": [
+    "Bytes are 8-bit values; a file's type is independent of its extension",
+    "Layered encapsulation (header + payload) from network layering, used as the anchor for container formats",
+    "Containers: running a pinned image, mounting a volume, reading logs",
+    "Basic shell navigation: cd, ls, pipes, redirection",
+    "Reading and auditing short Python (writing it unaided is taught inside the units, never assumed)",
+    "Brute-force cost estimation via algorithmic-complexity intuition (256 vs 65,536 candidates)",
+    "HTTP header literacy (Base64 inside Authorization: Basic) as a familiar anchor for encodings"
+  ],
+  "pretraining_gaps": [
+    "Competitive-CTF mechanics: flag format as a termination oracle, jeopardy scoring, timeboxing, retired-challenge-only rule",
+    "Pinned reproducible lab container (Debian/Kali) with recorded package versions",
+    "Hexadecimal/binary notation, the ASCII table, and reading an xxd dump (offset / hex / ASCII columns)",
+    "Byte-level Python: bytes vs str, indexing yields int, bytes.fromhex, slicing, bytearray, shift and mask",
+    "Multi-byte integers: endianness and struct.unpack with fixed-offset fields",
+    "Shell inspection toolkit: file, xxd, strings, head/tail, dd, cmp, wc"
+  ],
+  "chapters": [
+    {
+      "id": "ch00",
+      "chapter_index": 0,
+      "title": "Lab, Bytes & Tools (Pretraining)",
+      "summary": "Build the minimum operated vocabulary — pinned lab, hex reading, byte-level Python, struct, shell tools — that every later unit assumes you can produce, not just follow.",
+      "is_pretraining": true,
+      "items": [
+        {
+          "id": "ch00.it01",
+          "item_index": 1,
+          "title": "Lab and CTF Mechanics: Pinned Container, Flag Oracle, Timebox",
+          "knowledge_type": "mixed",
+          "prerequisites": [],
+          "concepts_introduced": [
+            "Pinned lab container (Debian stable or Kali-rolling, package versions recorded with dpkg -s)",
+            "Flag-format regex as the stop condition for any decode chain",
+            "Jeopardy scoring and timeboxing with a solve log"
+          ],
+          "target_mental_model": "Can start the pinned container, record tool versions, and say why a chain is only finished when output matches the flag-format regex (event prefix plus braces) rather than 'looks readable'. Arc-wide rules: retired, publicly archived artifacts only, sha256 recorded; every command block shows base image, package, version and observed output; any licensed tool gets a labelled free equivalent. Failed path: 'run it on my host, versions don't matter' — killed the first time observed output differs from the manual's. Timebox 20 min for a novice. Stop and re-triage if the container build passes 10 min: switch to the prebuilt image and note the delta.",
+          "likely_misconceptions": [
+            "Any readable string at the end of a chain is the flag",
+            "More time on a challenge means closer to solving it (sunk-cost)"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it02",
+          "item_index": 2,
+          "title": "Hex, Binary, ASCII and the xxd Layout",
+          "knowledge_type": "factual",
+          "prerequisites": [
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "One byte = two hex digits (nibbles)",
+            "ASCII printable range 0x20–0x7e and the common control bytes (0x00, 0x0a, 0x0d)",
+            "xxd dump anatomy: offset column, hex columns, ASCII gutter"
+          ],
+          "target_mental_model": "Can convert one byte between binary, hex and decimal by hand and read any xxd line cold: offset on the left, 16 bytes in hex, printable gutter on the right, '.' for non-printable. Can spot at a glance that 0x41–0x5a is upper-case and 0x61–0x7a lower-case (differ by one bit, 0x20). Decision: a dump whose gutter is mostly '.' is binary, one that is mostly letters is text — alternative of opening it in a text editor rejected because the editor hides NUL and CRLF bytes. Failed path: assume '.' in the gutter is a literal period; kill it by reading the hex column beside it. Timebox 25 min including 20 hand conversions. Stop and re-triage if hand conversions take over 45 s each after 10 reps: drill the 16-entry nibble table first.",
+          "likely_misconceptions": [
+            "The ASCII gutter shows the real characters in the file",
+            "Hex is a different kind of data rather than a notation for the same bytes"
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it03",
+          "item_index": 3,
+          "title": "Bytes in Python: bytes vs str, Indexing, Shift and Mask",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "bytes vs str (b'A' vs 'A'; encode/decode is the boundary)",
+            "Indexing bytes yields int; slicing yields bytes; bytes.fromhex and .hex()",
+            "Shift and mask (>> and &) to extract bit fields"
+          ],
+          "target_mental_model": "Can, from a blank file and unaided, write a script that reads a file as bytes, prints the first 16 bytes as hex, extracts the high and low nibble of byte 0 with shift and mask, and round-trips bytes.fromhex(x.hex()). Predicts that b'AB'[0] is 65, not b'A'. Decision: open files with 'rb' — text mode rejected because it mangles newlines and raises UnicodeDecodeError on non-UTF-8 bytes. Failed path: concatenating str and bytes, killed by the TypeError. Timebox 30 min for four from-blank production drills. Stop and re-triage if any drill needs the previous solution on screen: redo it a day later from a blank file.",
+          "likely_misconceptions": [
+            "A bytes object is just a string with a different prefix",
+            "Slicing and indexing on bytes return the same type"
+          ],
+          "spiral_links": [
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it04",
+          "item_index": 4,
+          "title": "Multi-Byte Integers: Endianness and struct",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it02",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "Endianness: byte order of a multi-byte integer (big vs little)",
+            "struct format strings (>I, <H, >4s) and calcsize",
+            "Fixed-offset field extraction: offset plus width plus order"
+          ],
+          "target_mental_model": "Given bytes 00 00 01 00, can predict that big-endian reads 256 and little-endian reads 65,536, then confirm with int.from_bytes and struct.unpack. Can write unaided a function that pulls a 4-byte big-endian length at offset 8 from a file. Decision: use struct when the layout is a fixed record, plain slicing when it is one field — hand arithmetic rejected beyond two bytes because it is slow and error-prone. Failed path: reading a PNG-style length as little-endian and getting an absurd 16-million-byte chunk; the file's actual size kills the hypothesis. Timebox 35 min. Stop and re-triage if the field width is unclear: go back to the format spec table, do not guess.",
+          "likely_misconceptions": [
+            "Network or file order is always little-endian like the CPU you use",
+            "The first byte in the file is the most significant byte"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it05",
+          "item_index": 5,
+          "title": "Shell Inspection Toolkit: file, xxd, strings, head/tail, dd",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it01",
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "file(1) reports guesses from a signature database, not truth",
+            "strings and its minimum-length threshold",
+            "Slicing by byte offset with head -c, tail -c and dd skip/count"
+          ],
+          "target_mental_model": "Can run file, xxd | head, strings -n 8, tail -c 64 | xxd on an unknown blob and explain what each could be wrong about. Can carve bytes [off, off+n) out of a file with dd bs=1 skip=off count=n (and say why bs=1 is slow but unambiguous for novices). Decision: xxd before anything else — file output rejected as a first step because it can be fooled and hides what it keyed on. Failed path: trusting file saying 'data' to mean 'random'; killed by the signature visible in xxd that file lacked. Timebox 30 min. Stop and re-triage if you are reading strings output past 60 s with no signal: switch to xxd of head and tail.",
+          "likely_misconceptions": [
+            "file(1) output is authoritative",
+            "strings only works on text files"
+          ],
+          "spiral_links": [
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch01",
+      "chapter_index": 1,
+      "title": "Triage: What Is This Blob?",
+      "summary": "Classify an unknown blob in minutes from signatures, byte statistics and its tail before spending any effort decoding.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch01.it01",
+          "item_index": 1,
+          "title": "Magic Numbers and Signature Tables",
+          "knowledge_type": "factual",
+          "prerequisites": [
+            "ch00.it02",
+            "ch00.it05"
+          ],
+          "concepts_introduced": [
+            "Magic number: fixed leading bytes that identify a format (PNG 89 50 4E 47 0D 0A 1A 0A, gzip 1F 8B, ZIP 50 4B 03 04)",
+            "Signature offset: not always 0 (tar's 'ustar' sits at offset 257)",
+            "Extension vs content: mislabelled files and what file(1) keyed on"
+          ],
+          "target_mental_model": "Can recite and recognise 10 signatures on sight, and for any blob say which offset to inspect. Can explain file(1) as a table of (offset, pattern, label) rules. Worked example candidates: the PNG spec's signature, plus a retired picoCTF 2019 'extensions' (confirm archived copy and record sha256). Decision: a signature match raises a hypothesis, it does not confirm it — confirm by parsing the next field. Failed path: 'the extension is .txt so it is text'; killed by 89 50 4E 47 in xxd. Timebox 30 min. Stop and re-triage if no signature matches at offset 0 or 257: move to entropy (next unit) instead of guessing more signatures.",
+          "likely_misconceptions": [
+            "Every format puts its magic number at offset 0",
+            "A matching magic number proves the whole file is valid"
+          ],
+          "spiral_links": [
+            "ch00.it05"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it02",
+          "item_index": 2,
+          "title": "Byte Histograms and Entropy: Text, Compressed, Random",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "Byte-frequency histogram (256 counts)",
+            "Shannon entropy as bits per byte, 0 to 8, computed by a given formula (use, not derive)",
+            "Entropy bands: English text roughly 4–5, structured binary lower and spiky, compressed or encrypted near 8"
+          ],
+          "target_mental_model": "Can write unaided a 10-line Python function that returns the histogram and entropy of a file, and predict the band for a text file, a PNG, a gzip, and os.urandom output. Decision: entropy answers 'is there structure to find', not 'what is it' — signature check stays first. Failed path: 'high entropy means encrypted'; killed by a gzip stream (signature at offset 0 plus a valid trailer) and by raw DEFLATE that has no signature at all. Timebox 40 min including from-blank production. Stop and re-triage if entropy is in the middle (5.5–7.5): the blob is likely mixed, so split it into 256-byte windows and plot entropy per window.",
+          "likely_misconceptions": [
+            "High entropy means encrypted",
+            "Low entropy means the file is plaintext"
+          ],
+          "spiral_links": [
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it03",
+          "item_index": 3,
+          "title": "The 3-Minute Triage, Version 1: Head, Strings, Entropy, Tail",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it01",
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Fixed triage order: head xxd, strings, entropy, tail",
+            "Tail inspection for appended or trailing data",
+            "Stop-and-retriage trigger written down before starting"
+          ],
+          "target_mental_model": "Can run the four-step order on an unseen blob, write a one-line hypothesis after each step, and state which observation would make them abandon it. Worked-example candidates: retired picoCTF 2019 'Glory of the Garden' (data appended after the image) and 'extensions' — confirm availability and record sha256. Decision: tail is checked early because formats end logically before the file ends. Failed path: spending 10 minutes on the head and never looking at the last 64 bytes. Timebox: novice target 10 min per blob in week 1, converging to 3. Stop and re-triage if two consecutive steps contradict each other (e.g. text-like strings but entropy 7.9): hypothesis is wrong, restart from xxd.",
+          "likely_misconceptions": [
+            "All the interesting content is at the start of a file",
+            "Triage means trying the encodings in order until one works"
+          ],
+          "spiral_links": [
+            "ch01.it01",
+            "ch01.it02",
+            "ch00.it05"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch02",
+      "chapter_index": 2,
+      "title": "Printable Encodings: Bytes in Disguise",
+      "summary": "Each text encoding is a regrouping of bits into a printable alphabet; you fingerprint it by alphabet and length, decode once by hand, once by tool, and say which was faster and why.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch02.it01",
+          "item_index": 1,
+          "title": "Hex and Percent-Encoding as Transport",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it02",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "Hex as a 2-characters-per-byte transport encoding",
+            "Alphabet and length fingerprint: [0-9a-fA-F] only, even length",
+            "Percent-encoding (%XX) as selective hex"
+          ],
+          "target_mental_model": "Can fingerprint a hex string by alphabet and even length, decode it by hand with the ASCII table (RFC 4648 §10 test vector: hex of 'foobar' is 666f6f626172), then by tool (xxd -r -p or bytes.fromhex), and state which was faster (hand wins under about 8 bytes; tool wins beyond that) and why. Decision: even-length hex-only string means hex first, base64 rejected as first guess. Failed path: hex digits are a subset of the base64 alphabet so base64 decode 'succeeds' with garbage; killed by non-printable output vs printable output from hex. Timebox 20 min. Stop and re-triage if length is odd: it is not clean hex, check for truncation or a prefix.",
+          "likely_misconceptions": [
+            "If a decoder runs without error, the input was that encoding",
+            "Percent-encoding is a separate scheme unrelated to hex"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it02",
+          "item_index": 2,
+          "title": "Base64: Six-Bit Regrouping, Padding, Alphabet Variants",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it01",
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "Regrouping 3 bytes (24 bits) into 4 six-bit indices",
+            "Padding '=' encodes the remainder of input length mod 3",
+            "Alphabet variants: standard (+ /) vs URL-safe (- _)"
+          ],
+          "target_mental_model": "Can decode 'Zm9vYmFy' to 'foobar' by hand using the 64-char table and bit regrouping (RFC 4648 §10 vectors: 'foob' gives 'Zm9vYg==', 'fooba' gives 'Zm9vYmE='), then by tool (base64 -d), and state hand-vs-tool speed and why. Can predict output length as 4 * ceil(n/3). Decision: length divisible by 4 plus [A-Za-z0-9+/=] means base64; base32 rejected because lower-case letters are present. Failed path: stripping '=' and decoding anyway, killed by a decoder error or wrong trailing bytes. Timebox 35 min. Stop and re-triage if '-' or '_' appear: switch to the URL-safe alphabet before blaming the data.",
+          "likely_misconceptions": [
+            "Padding is optional decoration with no information",
+            "Base64 is encryption because the output looks scrambled"
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it03",
+          "item_index": 3,
+          "title": "Base32 and Fingerprinting Across Bases",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it02"
+          ],
+          "concepts_introduced": [
+            "Generalised group width: 5 bits per char, 5 bytes become 8 chars",
+            "Base32 alphabet A–Z and 2–7, padded to a multiple of 8 with '='",
+            "Fingerprint table: alphabet plus length-mod rule for hex, base32, base64"
+          ],
+          "target_mental_model": "Can decode 'MZXW6YTBOI======' to 'foobar' by hand (RFC 4648 §10) and by tool, state which was faster and why, and apply the fingerprint table to an unknown string in under 30 s. Decision: all upper-case with digits only 2–7 and length mod 8 equal to 0 means base32. Base85 is deliberately out of scope for hand decoding; recognise it as 'none of the above' and escalate to a labelled free tool. Failed path: decoding base32 as base64 because the string is all upper-case letters; killed by length not divisible by 4 or by digits outside 2–7 breaking the alphabet match. Timebox 30 min. Stop and re-triage if two fingerprints both fit: go to ch06.it02 ambiguity rules.",
+          "likely_misconceptions": [
+            "All base-N encodings pack 6 bits per character",
+            "Upper-case-only means rot13 or a cipher"
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch02.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it04",
+          "item_index": 4,
+          "title": "Keyless vs Keyed: ROT13 and Single-Byte XOR",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it02",
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Keyless reversible transform (ROT13) vs keyed transform (XOR)",
+            "Single-byte XOR: 256 candidate keys, exhaustively searchable",
+            "Plaintext scoring: printable ratio or a known-header crib (e.g. 89 50 4E 47 for PNG)"
+          ],
+          "target_mental_model": "Can apply ROT13 by hand with an alphabet strip and by tool (tr), and write unaided a loop that XORs a blob with each of 256 keys and ranks results by printable ratio or by a crib at offset 0. Decision: entropy stays low and byte frequencies are a shifted copy of plaintext's, so single-byte XOR is suspect; a crib is faster than scoring when the file type is guessable. Failed path: 'base64 decode gave garbage so the alphabet is wrong'; killed when XOR with 0x5a yields a valid PNG signature. Timebox 40 min. Stop and re-triage if no key gives printable output or a crib: key is longer than one byte, defer to a later arc.",
+          "likely_misconceptions": [
+            "Anything that decodes to garbage has the wrong decoding",
+            "XOR obfuscation needs the key to be recovered by guessing rather than searched"
+          ],
+          "spiral_links": [
+            "ch02.it02",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch03",
+      "chapter_index": 3,
+      "title": "Compression and Archives: Peeling Containers",
+      "summary": "Compressors remove redundancy and wrap the result in a recognisable frame; archives bundle files; you peel outermost first and verify with the format's own integrity fields.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch03.it01",
+          "item_index": 1,
+          "title": "Compression as Redundancy Removal: RLE and LZ77 by Hand",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it02",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "Redundancy: repeated symbols and repeated substrings",
+            "Run-length encoding decoded by hand",
+            "LZ77 back-reference as a (length, distance) pair"
+          ],
+          "target_mental_model": "Can hand-decode a short RLE string and a toy LZ77 stream such as 'abc' followed by (length 3, distance 3), then write unaided a 12-line RLE encoder and decoder in Python. Can explain why compressed data scores near 8 bits per byte (redundancy is gone) while not being random. Decision: DEFLATE, the engine in gzip and zlib, is LZ77 plus entropy coding; Huffman internals are named only, not derived. Failed path: 'compression always shrinks data'; killed by running RLE on already-compressed bytes and seeing it grow. Timebox 35 min. Stop and re-triage if the LZ77 distance concept does not predict your toy decode: redo one with a drawn window.",
+          "likely_misconceptions": [
+            "Compression always makes data smaller",
+            "High-entropy compressed data is indistinguishable from random"
+          ],
+          "spiral_links": [
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it02",
+          "item_index": 2,
+          "title": "gzip Anatomy: Header, DEFLATE Body, CRC32 and ISIZE Trailer",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it04",
+            "ch03.it01",
+            "ch01.it01"
+          ],
+          "concepts_introduced": [
+            "10-byte fixed header (1F 8B, CM=08, FLG, MTIME, XFL, OS) per RFC 1952",
+            "FLG bits gate optional fields such as the original filename (FNAME)",
+            "8-byte trailer: CRC32 of the uncompressed data and ISIZE (length mod 2^32)"
+          ],
+          "target_mental_model": "Can parse a real .gz with struct unaided, print each header field, locate the trailer at the last 8 bytes, and verify zlib.crc32(decompressed) against it. Treats CRC32 as a black-box integrity function (not derived). Decision: trailer mismatch means the data is damaged or truncated, not that the format is wrong — rejected conclusion: 'not gzip'. Failed path: reading the trailer from the wrong end offset (little-endian misread) and concluding corruption; killed by gzip -t passing. Timebox 40 min. Stop and re-triage if FLG has unexpected bits set: re-read RFC 1952 field list before parsing past the 10-byte header.",
+          "likely_misconceptions": [
+            "gzip stores the filename in the DEFLATE data",
+            "A wrong CRC32 means the file is not gzip"
+          ],
+          "spiral_links": [
+            "ch00.it04",
+            "ch01.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it03",
+          "item_index": 3,
+          "title": "zlib, bz2, xz, zstd and Raw DEFLATE: Telling Frames Apart",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch03.it02"
+          ],
+          "concepts_introduced": [
+            "zlib wrapper: CMF/FLG header (78 01 / 78 9C / 78 DA) and Adler-32 trailer (RFC 1950)",
+            "Signatures for bz2 (BZh), xz (FD 37 7A 58 5A 00) and zstd (28 B5 2F FD) mapped to Python modules or CLI tools",
+            "Raw DEFLATE has no frame and needs wbits=-15"
+          ],
+          "target_mental_model": "Can decompress each of the five frame types from a blank script, choosing the module from the first 6 bytes, and decompress raw DEFLATE after stripping a gzip or ZIP header. Decision: try signature first, then decoder trial in order (zlib, raw DEFLATE); entropy alone rejected as evidence of encryption. Failed path: a high-entropy blob with no signature, labelled 'encrypted'; killed by zlib error 'incorrect header check' followed by raw DEFLATE success. Timebox 45 min. Stop and re-triage if all decoders fail and the entropy is flat 7.99+: treat as truly random or keyed, escalate out of this arc.",
+          "likely_misconceptions": [
+            "No signature means no compression",
+            "zlib, gzip and raw DEFLATE are interchangeable byte-for-byte"
+          ],
+          "spiral_links": [
+            "ch03.it02",
+            "ch01.it02",
+            "ch01.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it04",
+          "item_index": 4,
+          "title": "Archives vs Compressors: tar, ar and Outermost-First Peeling",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch03.it02",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "Archive bundles files, compressor shrinks bytes — they are separate layers (tar.gz is both)",
+            "tar: 512-byte header blocks with 'ustar' at offset 257",
+            "Peel order: identify the outermost layer, remove it, re-identify"
+          ],
+          "target_mental_model": "Can identify a tar from offset 257 by hand and by tool, extract it, and determine layer order for a tar inside gzip inside xz. Worked-example candidates: retired picoCTF 2019 'like1000' (deeply nested tar) — confirm archived copy and record sha256 before use. Decision: peel by signature on each output; manual 'extract and look' loops are rejected after the third layer in favour of the ch06.it01 loop. Failed path: 'file says POSIX tar archive so one extract finishes it'; killed by the next file's signature. Timebox 35 min. Stop and re-triage if layer count exceeds 5 by hand: stop and write the loop.",
+          "likely_misconceptions": [
+            "tar compresses data",
+            "One extraction step always reveals the final payload"
+          ],
+          "spiral_links": [
+            "ch03.it02",
+            "ch03.it03",
+            "ch01.it01"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch04",
+      "chapter_index": 4,
+      "title": "Reading Structure: Chunks, Directories and Markers",
+      "summary": "Binary formats are walkable records — chunk lists, end-anchored directories, marker streams — and your parser must disagree with the file's name, not with its bytes.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch04.it01",
+          "item_index": 1,
+          "title": "PNG Chunk Walking: Length, Type, Data, CRC",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it04",
+            "ch01.it01",
+            "ch03.it02",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "Type-length-value chunk layout: 4-byte big-endian length, 4-byte type, data, 4-byte CRC32 (RFC 2083 / PNG spec)",
+            "IHDR 13-byte fields: width, height, bit depth, colour type, compression, filter, interlace",
+            "CRC32 covers type plus data, not the length"
+          ],
+          "target_mental_model": "Can hand-walk the first three chunks of a real PNG in xxd, then write unaided a chunk walker that prints (offset, type, length, CRC ok?) until IEND. Decision: when a file claims PNG, validate chunk by chunk — opening it in an image viewer rejected because viewers silently tolerate or reject without saying where. Failed path: computing CRC32 over the length field too; killed by a known-good file failing verification. Timebox 50 min. Stop and re-triage if the first chunk is not IHDR with length 13: header is damaged, go to ch05.it01.",
+          "likely_misconceptions": [
+            "The CRC covers the whole chunk including the length",
+            "An image viewer failing means the file is not a PNG"
+          ],
+          "spiral_links": [
+            "ch00.it04",
+            "ch03.it02",
+            "ch01.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it02",
+          "item_index": 2,
+          "title": "ZIP: Reading From the End",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch04.it01",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "End-of-central-directory record (50 4B 05 06) anchored near the end of the file",
+            "Central directory (50 4B 01 02) vs local file header (50 4B 03 04) duplication",
+            "Absolute offsets: prepended or appended bytes shift them but readers locate the EOCD first (PKWARE APPNOTE)"
+          ],
+          "target_mental_model": "Can locate the EOCD by scanning backward, follow the central directory to each local header, and extract a deflated member with raw DEFLATE (spiral). Can predict why a ZIP with a prefix (self-extractor, image) still opens. Decision: parse from the end, not the start — front-to-back scanning rejected because stale local headers can lie. Failed path: assuming the first 'PK 03 04' is the only file; killed by the central directory listing more entries. Timebox 45 min. Stop and re-triage if no EOCD signature exists in the last 64 KB: file is truncated, go to ch05.it03.",
+          "likely_misconceptions": [
+            "A ZIP is parsed from the front",
+            "Extra bytes before the archive make it invalid"
+          ],
+          "spiral_links": [
+            "ch04.it01",
+            "ch03.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it03",
+          "item_index": 3,
+          "title": "JPEG Markers and Trailing Data",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch04.it01",
+            "ch01.it03"
+          ],
+          "concepts_introduced": [
+            "Marker segments: FF xx plus 2-byte length; SOI (FF D8) and EOI (FF D9) bracket the image",
+            "Logical end vs physical end: bytes after EOI are not part of the image",
+            "Byte stuffing FF 00 inside entropy-coded scan data"
+          ],
+          "target_mental_model": "Can write unaided a marker walker that lists segment types and lengths up to SOS, then locate the last FF D9 and report the number of trailing bytes. Worked-example candidate: retired picoCTF 2019 'Glory of the Garden' — confirm archived copy and record sha256. Decision: trailing data is reported, not assumed hidden — search for FF D9 from the end carefully because scan data contains FF 00, not FF D9. Failed path: stopping at the first FF D9 inside embedded thumbnails; killed by a segment-length-aware parse. Timebox 45 min. Stop and re-triage if marker lengths run past EOF: the file is damaged, not merely appended.",
+          "likely_misconceptions": [
+            "The first FF D9 always ends the image",
+            "Anything after the image end is invisible to every tool"
+          ],
+          "spiral_links": [
+            "ch04.it01",
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it04",
+          "item_index": 4,
+          "title": "Embedded Data and Polyglots: Carving by Signature",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it02",
+            "ch04.it03",
+            "ch01.it03"
+          ],
+          "concepts_introduced": [
+            "Signature scan across the whole blob and carving with dd",
+            "Start-, end- and offset-anchored parsers: why one file can be two formats (polyglot)",
+            "Carve boundaries from the format's own length fields, not guessed"
+          ],
+          "target_mental_model": "Can write unaided a 15-line scanner that reports every offset where a known signature appears, then carve the embedded object and validate it by parsing. Free equivalent labelled: binwalk (open source) is used only after the manual scanner works; its output is compared against yours. Decision: scan the full file, because tail-only inspection misses mid-file embeds; false positives are expected and rejected by parsing the next field. Failed path: carving to EOF instead of using the length field; killed by trailing bytes breaking the decoder. Timebox 50 min. Stop and re-triage if more than 5 signature hits survive validation: you are looking at a container, not a blob.",
+          "likely_misconceptions": [
+            "Every signature hit is an embedded file",
+            "A file can only be one format"
+          ],
+          "spiral_links": [
+            "ch04.it02",
+            "ch04.it03",
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch05",
+      "chapter_index": 5,
+      "title": "Repair: Mislabelled, Corrupt and Truncated Files",
+      "summary": "Repair is minimal edits validated by a parser, with checksums as oracles and streaming decoders recovering what survived.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch05.it01",
+          "item_index": 1,
+          "title": "Minimal-Edit Header Repair and Validation Loop",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it01",
+            "ch01.it01",
+            "ch00.it05"
+          ],
+          "concepts_introduced": [
+            "Minimal-edit principle: change the fewest bytes that make the parser accept the file",
+            "In-place patching (dd conv=notrunc or a Python bytearray)",
+            "Validate-by-parser loop: patch, run file and your chunk walker, repeat"
+          ],
+          "target_mental_model": "Can restore a zeroed or altered PNG signature to 89 50 4E 47 0D 0A 1A 0A and distinguish 'mislabelled' (rename only) from 'corrupt' (patch needed). Worked-example candidates: retired picoCTF 2019 'c0rrupt' and 'extensions' — confirm archived copies and record sha256. Decision: compare against a known-good header from the spec; reconstructing the whole file rejected as slower and riskier. Failed path: renaming a corrupted file and expecting it to open; killed by the viewer error. Timebox 30 min. Stop and re-triage if more than 3 patched bytes are still not enough: the damage is structural, go to ch05.it04.",
+          "likely_misconceptions": [
+            "Fixing the extension fixes the file",
+            "Repair means rewriting the file, not editing a few bytes"
+          ],
+          "spiral_links": [
+            "ch04.it01",
+            "ch01.it01",
+            "ch00.it05"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it02",
+          "item_index": 2,
+          "title": "Checksum as Oracle: Recovering a Tampered Field",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it01"
+          ],
+          "concepts_introduced": [
+            "Checksum-gated field: a CRC that no longer matches pinpoints a changed field",
+            "Brute-force over a small domain (e.g. PNG IHDR height) until CRC32 matches",
+            "Recompute with zlib.crc32 over type plus data and compare"
+          ],
+          "target_mental_model": "Can write unaided a loop that tries heights 1 to 4096 in an IHDR, recomputes the chunk CRC, and stops on a match, then predicts the cost (4,096 candidates, milliseconds). Decision: a checksum match is an oracle for the right candidate — manual guessing from image aspect ratio rejected. Failed path: assuming the width is wrong first; killed by the CRC matching only for the altered height. Timebox 40 min. Stop and re-triage if no candidate up to 65,535 matches: the CRC itself or another field is damaged, widen the search to the CRC field.",
+          "likely_misconceptions": [
+            "A CRC mismatch means the file is unrecoverable",
+            "CRC32 can only detect damage, never help repair it"
+          ],
+          "spiral_links": [
+            "ch05.it01",
+            "ch04.it01",
+            "ch03.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it03",
+          "item_index": 3,
+          "title": "Truncation and Streaming Recovery",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch03.it03",
+            "ch04.it02",
+            "ch03.it02"
+          ],
+          "concepts_introduced": [
+            "Streaming decompress (zlib.decompressobj) yields the prefix before the break",
+            "Missing gzip trailer does not mean missing data",
+            "ZIP with no EOCD: rebuild by scanning local file headers"
+          ],
+          "target_mental_model": "Can cut a gzip at 70% and recover the first part of the payload with decompressobj unaided, and explain why gzip -dc prints data then reports an unexpected end of file. Can recover members from a ZIP whose tail is removed by scanning for 50 4B 03 04. Decision: partial output counts as success when the flag format matches — insisting on CRC validity rejected. Failed path: declaring the file useless on the first decoder error; killed by prefix output. Timebox 40 min. Stop and re-triage if the first 1 KB fails to decode: the break is early or the frame is wrong, return to ch03.it03 identification.",
+          "likely_misconceptions": [
+            "A decompression error means no output is recoverable",
+            "ZIP needs the central directory to extract anything"
+          ],
+          "spiral_links": [
+            "ch03.it03",
+            "ch04.it02",
+            "ch03.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it04",
+          "item_index": 4,
+          "title": "Resync on Damaged Chunk Tables",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it01",
+            "ch04.it01",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "Tag resync: search forward for the next known chunk type (IDAT, IEND)",
+            "Concatenated IDAT payloads form one zlib stream",
+            "Length-field sanity checks against remaining file size"
+          ],
+          "target_mental_model": "Can detect a chunk whose length field overruns EOF, resync by searching for b'IDAT' or b'IEND', and concatenate IDAT data into a zlib decompressor unaided. Decision: resync by tags rather than trust a bad length — recomputing every length from scratch rejected as slower. Failed path: trusting a corrupted length and reading 3 GB; killed by the sanity check against file size. Timebox 50 min. Stop and re-triage if resync finds no IDAT at all: the pixel data is missing, extraction of a hidden payload is outside this chunk list.",
+          "likely_misconceptions": [
+            "A chunk-length field is always trustworthy",
+            "Each IDAT chunk is a separate compressed stream"
+          ],
+          "spiral_links": [
+            "ch05.it01",
+            "ch04.it01",
+            "ch03.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch06",
+      "chapter_index": 6,
+      "title": "Chains and Timed Integration",
+      "summary": "Compose identification, decoding and repair into a timed, unaided loop, using tools only as verifiers of your own predictions.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch06.it01",
+          "item_index": 1,
+          "title": "The Peel Loop: Identify, Decode, Re-Identify",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it03",
+            "ch02.it01",
+            "ch02.it02",
+            "ch02.it03",
+            "ch03.it03",
+            "ch03.it04"
+          ],
+          "concepts_introduced": [
+            "Loop: identify, decode, re-identify until a stop condition",
+            "Fingerprint dispatch table: magic to decompressor, alphabet and length to base-N",
+            "Stop conditions: flag-format match, printable text, or unknown high-entropy residue"
+          ],
+          "target_mental_model": "Can write unaided a 30-line peel loop that handles hex, base64, base32, gzip, zlib, bz2, xz and tar and logs each layer. Worked-example candidates: retired picoCTF 2019 'like1000' and 'Matryoshka doll' — confirm archives, record sha256, and state the base image and package versions for every command block. Decision: dispatch on signature first, alphabet second; trying every decoder blindly is rejected because it creates false successes. Failed path: a loop with no depth limit running forever on random-looking base64. Timebox 60 min. Stop and re-triage if depth exceeds 12 or a layer produces no recognisable fingerprint.",
+          "likely_misconceptions": [
+            "Chains must be decoded in a fixed standard order",
+            "The loop ends when the output looks readable"
+          ],
+          "spiral_links": [
+            "ch01.it03",
+            "ch02.it02",
+            "ch03.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it02",
+          "item_index": 2,
+          "title": "Ambiguity, Order and Backtracking",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch06.it01",
+            "ch02.it04"
+          ],
+          "concepts_introduced": [
+            "Ambiguous fingerprints: hex strings are also valid base32/base64 alphabets",
+            "Backtracking with a depth and time budget",
+            "A failed decode's output as evidence (partial printable runs, wrong-length remainders)"
+          ],
+          "target_mental_model": "Can extend the peel loop to try ranked candidates and backtrack when a branch yields no fingerprint, and can explain why a base64 of a base64 differs from a base64 with XOR in between. Decision: rank candidates by fit (length rule, alphabet, printable output) — exhaustive search rejected without a budget. Failed path: 'the first decode that produces ASCII is correct'; killed by a later branch producing a flag-format match. Timebox 50 min. Stop and re-triage if the budget (e.g. 30 decoder calls) is spent: restart from raw bytes with a fresh hypothesis.",
+          "likely_misconceptions": [
+            "The first plausible-looking decode is the right one",
+            "More layers always means a harder encoding, not just repetition"
+          ],
+          "spiral_links": [
+            "ch06.it01",
+            "ch02.it03",
+            "ch02.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it03",
+          "item_index": 3,
+          "title": "Tools as Verifiers: CyberChef Magic Audit",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch06.it01",
+            "ch06.it02"
+          ],
+          "concepts_introduced": [
+            "Magic mode is heuristic search, not understanding",
+            "Predict-then-verify log: write your recipe, then run the tool and diff",
+            "Hand-vs-tool speed ledger across every encoding in the arc"
+          ],
+          "target_mental_model": "Can predict a CyberChef recipe for a 3-layer chain before running Magic, score the prediction, and name one case where Magic fails (insufficient depth, ambiguous alphabet, keyed layer). Free tool labelled: CyberChef (open source, run offline from a release). Decision: use the tool to verify or to speed up a decode you already understand — pasting an unknown blob into Magic first rejected as the fluency illusion. Failed path: trusting Magic's top suggestion without checking the intermediate bytes. Timebox 40 min. Stop and re-triage if your prediction and Magic disagree on layer 1: re-inspect with xxd before deciding who is wrong.",
+          "likely_misconceptions": [
+            "If Magic solves it, the decode is understood",
+            "Magic mode is more reliable than manual fingerprinting"
+          ],
+          "spiral_links": [
+            "ch06.it01",
+            "ch02.it02",
+            "ch02.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it04",
+          "item_index": 4,
+          "title": "Timed Triage Drill, Version 2",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it03",
+            "ch04.it04",
+            "ch05.it03",
+            "ch06.it02"
+          ],
+          "concepts_introduced": [
+            "Integrated decision tree: signature, entropy, tail, carve, peel, repair",
+            "Per-step time budgets summing to 3 minutes",
+            "Re-triage trigger log: what you saw, which hypothesis died"
+          ],
+          "target_mental_model": "Can run the full procedure on an unseen blob from the retired-challenge set with a visible clock, name the trigger artifact at each branch and the alternatives rejected, and end with either a type-and-structure statement or a logged re-triage. Decision: when the budget for a step is spent, move on and record why — digging deeper rejected as sunk-cost. Failed path: sticking with the first hypothesis for 10 minutes; killed by the clock and the trigger log. Timebox: novice 10 min, target 3 min over five drills. Stop and re-triage if two steps in a row exceed their budget.",
+          "likely_misconceptions": [
+            "Speed comes from memorising recipes",
+            "Re-triage means failure rather than the planned response to a dead hypothesis"
+          ],
+          "spiral_links": [
+            "ch01.it03",
+            "ch04.it04",
+            "ch05.it03",
+            "ch06.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it05",
+          "item_index": 5,
+          "title": "Unaided End-to-End Transfer",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch06.it04",
+            "ch05.it02",
+            "ch05.it04",
+            "ch06.it03"
+          ],
+          "concepts_introduced": [
+            "Interleaved mixed blob set: encoded, compressed and damaged in varied combinations",
+            "Error taxonomy for diagnosing misses (wrong fingerprint, wrong layer order, wrong repair, budget)",
+            "No-lookup production check: solve from a blank file and an empty terminal"
+          ],
+          "target_mental_model": "Can take a set of unseen retired-challenge blobs and, with no recipe lookup, identify, peel, repair and extract each payload, then classify every miss in the error taxonomy. Exports the arc's contract to CTF 02/03/04/08: identify by bytes, peel layers, repair minimal bytes, and stop by the flag oracle. Decision: refresh a prerequisite only by re-deriving it from a concrete artifact and passing an unassisted production check — re-reading rejected. Failed path: success on drills with notes open mistaken for mastery; killed by the blank-terminal rerun. Timebox 90 min across two sessions spaced a day apart. Stop and re-triage if two misses share a root cause: revisit that unit's artifact, not its text.",
+          "likely_misconceptions": [
+            "Passing a drill with notes open equals unaided ability",
+            "Fluency following a worked example is the same as production"
+          ],
+          "spiral_links": [
+            "ch06.it04",
+            "ch05.it02",
+            "ch05.it04",
+            "ch06.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    }
+  ]
+}

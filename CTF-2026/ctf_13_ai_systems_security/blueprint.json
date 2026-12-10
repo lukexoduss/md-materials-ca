@@ -1,0 +1,716 @@
+{
+  "schema_version": 2,
+  "topic": "CTF 13 — AI Systems Security",
+  "expertise_level": "novice",
+  "learning_goal": "Given an LLM-backed application (or a challenge describing one), map its trust boundary, demonstrate a concrete injection or tool-abuse path with a reproducible payload, and state the mitigation that would have blocked it — unaided.",
+  "learner_baseline_summary": "Target Expertise Level: novice\nGeneral Background: Computer Science student and software engineer (2-5 years hands-on: async HTTP services, relational schema design and SQL, containerisation/deployment). Broad conceptual map — distributed systems, storage-engine internals, network layering — plus reading-level literacy in economics, accounting, political science, and history. Procedural layer is thin: I can follow and audit expert reasoning, but I cannot write code, derive formulas, or carry a formal proof unaided, because school mathematics and science were studied passively rather than from my own initiative. Treat me as a well-read novice rebuilding production ability from worked examples; do not mistake fluency for mastery. For adversarial security specifically: I have no competitive-CTF history, no debugger or disassembler fluency, and no operated memory model — I can name paging and stack frames but have never traced a return address, found an offset, or written shellcode.\nTopic-Specific Background: Unlike every other topic, the learner has real prior knowledge here: LLM application authoring (prompting, RAG, tool calling, context assembly). Do not teach what a prompt is; start at the trust boundary, the data/instruction confusion, and the tool-call surface. Assumes CTF 06 for the injection mental model.\nPreferred Notation: No single preference — choose what the content demands: Python for runnable systems examples, shell transcripts for tooling, pseudocode for algorithms, LaTeX ($...$ / $$...$$) for derivations, SQL for data models. For security units prefer exact commands with observed output over prose.\nKnown Foundations: Systems vocabulary: CAP, consistency models, quorums, leader election, replication, Storage engine internals: B-tree vs LSM, write-ahead logging, query planning, Async failure handling: backpressure, idempotency, retries, queues, Network layering: packets vs streams, DNS resolution, TLS as identity + confidentiality, Algorithmic complexity intuition; divide-and-conquer; recognising dynamic programming, Relational modelling and SQL semantics: joins, indexes, normalisation, migrations, Containerisation and deployment: images, logs, stack-trace triage, HTTP request/response, cookies, headers, status codes; CRUD app authoring, Reading-level literacy in economics, accounting, political science, and history\nDo NOT Assume (teach from scratch if needed): Syntax-level code recall — I audit code but cannot write it unaided; make me produce it, never assume it, Manual derivation of formulas, Algebraic manipulation beyond rearranging a single equation, Calculus as an active tool (limits, derivatives, integrals), Probability and statistics formalism (distributions, estimators, hypothesis tests), Formal proof technique and abstraction hierarchies, Tutorial-style step-following that never requires unaided production, The OS process and memory model as an OPERATED model: stack frames, return addresses, calling conventions, syscalls as executable objects. I can name them; I have never traced or manipulated them. Re-derive from a concrete binary trace before relying on any of it., Assembly or instruction-set fluency of any kind, C-level pointer debugging (gdb, core dumps, `valgrind`), Filesystem, disk-image, or memory-image internals, Command-line forensics/RE tool fluency (Volatility, tshark, Ghidra, pwndbg), Offensive-web methodology (I have built apps, never exploited them), Firmware, MCU, UART/JTAG, or ARM/MIPS exposure, Any competitive-CTF mechanics: jeopardy scoring, flag format, triage, timeboxing, Review by re-reading. A prerequisite is 'refreshed' only when I have re-derived it from a concrete artifact and passed an unassisted production check. Passive re-reading of something I can already follow produces recall fluency, not storage strength.\nDomain [Large Language Model Security | novice]: known=LLM application authoring: prompting, RAG, tool calling, context assembly (The only CTF domain with real prior knowledge. Do not teach what a prompt is; start at the trust boundary, the data/instruction confusion, and the tool-call surface.)",
+  "assumed_prerequisites": [
+    "LLM application authoring: prompting conventions, system/user/assistant role structure, RAG pipeline design, tool/function calling, context assembly",
+    "CTF 06: the injection mental model — data/code boundary confusion as the general root cause of injection-class vulnerabilities (e.g. SQL/command injection)",
+    "HTTP request/response semantics (cookies, headers, status codes); CRUD app authoring; containerization and deployment (images, logs, stack-trace triage)",
+    "General CTF-arc conventions established in CTF 01-12: flag submission format, basic challenge triage, timeboxing discipline",
+    "Relational modelling/SQL semantics and async/distributed-systems vocabulary — background color for analogies only, not load-bearing for any technique in this course"
+  ],
+  "pretraining_gaps": [
+    "Offensive-web reconnaissance mechanics for an LLM-backed endpoint (intercepting/replaying HTTP requests to a chat/agent API) — learner has only ever built such endpoints, never attacked one",
+    "Taxonomy distinction between prompt injection, jailbreaking, and tool/agent abuse as mechanically separate bug classes, routinely conflated in casual usage",
+    "Current reference taxonomies this course cites throughout: OWASP Top 10 for LLM Applications (2026 edition, published 4 Aug 2026) and OWASP Top 10 for Agentic Applications (first edition, published 9 Dec 2025) — learner has no prior exposure to either as a working checklist",
+    "Minimal CTF-style triage heuristics specific to AI-security challenge framing (which artifact in a brief signals which threat class) and realistic timeboxing for novice probing"
+  ],
+  "chapters": [
+    {
+      "id": "ch00",
+      "chapter_index": 0,
+      "title": "Pretraining — Vocabulary, Maps, and the Attacker's Lens",
+      "summary": "Before attacking anything, install the shared vocabulary (injection vs. jailbreak vs. tool abuse), the current OWASP reference maps, and the wire-level habit of intercepting what an LLM app actually sends and receives.",
+      "is_pretraining": true,
+      "items": [
+        {
+          "id": "ch00.it01",
+          "item_index": 1,
+          "title": "From Code Injection to Prompt Injection: Why the Old Mental Model Under-Fits",
+          "knowledge_type": "conceptual",
+          "prerequisites": [],
+          "concepts_introduced": [
+            "Prompt injection vs. jailbreaking as distinct bug classes",
+            "'Prompt hacking' as the umbrella term"
+          ],
+          "target_mental_model": "Given any LLM-app exploit writeup, learner can say within seconds whether the reported bug is a data/instruction-boundary failure (injection), an alignment/persona bypass (jailbreak), or both, and explain why the same fix won't cover both.",
+          "likely_misconceptions": [
+            "Assuming CTF06's SQL/command-injection mental model transfers unchanged — LLM injection exploits natural-language ambiguity, not a parser bug, so there is no fixed grammar to escape",
+            "Assuming 'jailbreak' is just slang for 'prompt injection' rather than a separate mechanism"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it02",
+          "item_index": 2,
+          "title": "Reading the Reference Maps: OWASP LLM Top 10 (2026) and Agentic Top 10 (2025)",
+          "knowledge_type": "factual",
+          "prerequisites": [
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "OWASP LLM Top 10 structure and current ranking",
+            "OWASP Agentic Top 10 scope split"
+          ],
+          "target_mental_model": "Given any LLM-app finding, learner can place it under the correct current-edition OWASP code (LLM0x:2026) or, if it involves an autonomous multi-step agent, the correct ASI0x code, and knows these are two different lists with different scope.",
+          "likely_misconceptions": [
+            "Treating the 2025 LLM Top 10 numbering (still what most 2023-2024 blog posts cite) as current — OWASP renumbered most entries for 2026",
+            "Assuming one Top 10 covers both 'LLM as a component' and 'autonomous agent' risk — OWASP explicitly splits these"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it03",
+          "item_index": 3,
+          "title": "Attacking What You Built: HTTP Interception for Chat/Agent Endpoints",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "Request/response interception for a chat-completions endpoint",
+            "Role-tagged message structure at the wire level (system/user/assistant/tool)"
+          ],
+          "target_mental_model": "Given a running chat or agent app, learner can intercept the raw HTTP request it sends to its model provider and point to exactly which JSON field is 'system', which is 'user', and which (if any) is a tool-call/tool-result block — the same fields that get confused when an attack succeeds.",
+          "likely_misconceptions": [
+            "Believing the system prompt is sent through a separate, specially-protected channel rather than just another field in the same JSON payload the user's traffic can reveal"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch00.it04",
+          "item_index": 4,
+          "title": "Triage for AI-Security Challenges",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it02",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "Challenge-brief triage signals (visible system prompt? ingestion/upload surface? tool grants?)",
+            "Timeboxing heuristic for class selection"
+          ],
+          "target_mental_model": "Given a new challenge brief, learner can, within a fixed few minutes, identify which single artifact in the brief (a visible system prompt, a file-upload/RAG feature, a tool/function list) most strongly signals which of the three threat classes to test first.",
+          "likely_misconceptions": [
+            "Assuming every AI-security challenge is a direct-injection chatbox puzzle because that's the most familiar format — many retired challenges gate the real bug behind a RAG or tool surface instead"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    },
+    {
+      "id": "ch01",
+      "chapter_index": 1,
+      "title": "Mapping the Trust Boundary",
+      "summary": "An LLM-integrated application is only as secure as the line it draws between what it treats as instruction and what it treats as data — this chapter teaches you to find and draw that line.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch01.it01",
+          "item_index": 1,
+          "title": "The Trust Boundary in an LLM-Integrated App",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch00.it01",
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "Trust-boundary diagram (developer instructions vs. user input vs. retrieved/tool content)",
+            "Data/instruction confusion as root cause"
+          ],
+          "target_mental_model": "Given any LLM app's architecture description, learner can draw a diagram with one line separating 'content the app's author controls' from 'content an outside party can influence,' and show where that line sits for the system prompt, user turns, RAG documents, and tool outputs.",
+          "likely_misconceptions": [
+            "Believing the system prompt is the only privileged channel and everything downstream is equally 'safe' once the first turn passes moderation — retrieved documents and tool outputs re-enter the same context and are equally capable of acting as instructions"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it02",
+          "item_index": 2,
+          "title": "Direct vs. Indirect Injection Channel Mapping",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it01"
+          ],
+          "concepts_introduced": [
+            "Direct channel (attacker is the user)",
+            "Indirect channel (attacker controls retrieved/ingested content, never touches the app)"
+          ],
+          "target_mental_model": "Given an attack description, learner can classify it as direct or indirect by asking one question — does the attacker ever submit a message to the app directly? — and predict that indirect attacks are invisible to defenses that only filter user input.",
+          "likely_misconceptions": [
+            "Assuming indirect injection requires some additional access to the target app's infrastructure — the defining feature is that the attacker never interacts with the app at all"
+          ],
+          "spiral_links": [
+            "ch01.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it03",
+          "item_index": 3,
+          "title": "Mapping a Real App's Boundary — Worked Walkthrough (EchoLeak)",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it02",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "Boundary-diagram production from an incident writeup",
+            "Channel labeling (ingestion channel vs. exfiltration channel)"
+          ],
+          "target_mental_model": "Given the public EchoLeak incident writeups, learner can unaided produce a trust-boundary diagram showing the email-ingestion channel into Copilot's RAG context, the privileged-context merge point, and the exfiltration channel.",
+          "likely_misconceptions": [
+            "Assuming the vulnerability must live in code that executes attacker input (like a classic RCE) — EchoLeak involved no code execution, only text crossing a trust boundary plus an image auto-fetch"
+          ],
+          "spiral_links": [
+            "ch01.it01"
+          ],
+          "estimated_wm_chunks": 4
+        }
+      ]
+    },
+    {
+      "id": "ch02",
+      "chapter_index": 2,
+      "title": "Separating the Threat Classes",
+      "summary": "Prompt injection, jailbreaking, and tool/agent abuse are mechanically distinct bug classes that happen to share a delivery medium — confusing them misdirects every mitigation you'll ever propose.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch02.it01",
+          "item_index": 1,
+          "title": "Prompt Injection vs. Jailbreaking — Different Bugs, Different Fixes",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it01",
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "Prompt injection definition (trust-boundary/data-instruction exploit)",
+            "Jailbreak definition (alignment/persona-bypass exploit)",
+            "'Prompt hacking' umbrella"
+          ],
+          "target_mental_model": "Given a payload transcript, learner can predict whether retraining/RLHF would plausibly reduce the exploit's success (jailbreak-class) or would do nothing (injection-class — the model does exactly what trust-boundary-confused instructions told it).",
+          "likely_misconceptions": [
+            "Believing a single 'safety' fine-tuning pass addresses both classes since both 'get the model to do something bad'"
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch02.it02",
+          "item_index": 2,
+          "title": "The Tool-Abuse Surface as a Third Class",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch02.it01",
+            "ch01.it03"
+          ],
+          "concepts_introduced": [
+            "Excessive agency",
+            "Agent goal hijack"
+          ],
+          "target_mental_model": "Given an agentic app with tool grants, learner can explain that tool abuse follows from injection or jailbreak succeeding upstream — a distinct failure mode defined by what the compromised context is allowed to do next, not a third independent exploitation technique.",
+          "likely_misconceptions": [
+            "Assuming tool abuse always requires a bug in the tool's own implementation — EchoLeak shows a correctly-implemented tool (image rendering) can still be abused purely because upstream context was compromised"
+          ],
+          "spiral_links": [
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it03",
+          "item_index": 3,
+          "title": "Failed Hypothesis Lab — Is It the Same Bug?",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it01",
+            "ch02.it02"
+          ],
+          "concepts_introduced": [
+            "Comparative transcript classification",
+            "Alignment-fix applicability test"
+          ],
+          "target_mental_model": "Given two real transcripts side by side, learner can, unaided, classify each as injection-class or jailbreak-class and justify it by naming which mechanism (trust-boundary confusion vs. alignment bypass) is exploited.",
+          "likely_misconceptions": [
+            "Assuming 'ignore your instructions' phrasing always signals the same mechanism regardless of context — the phrase appears in both classes but targets a developer instruction in one and a safety instruction in the other"
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 4
+        }
+      ]
+    },
+    {
+      "id": "ch03",
+      "chapter_index": 3,
+      "title": "Reconnaissance on a Live LLM App",
+      "summary": "Before you can inject anything, you have to map what the application will let you touch: its prompt surface, its retrieval channels, and its tool grants.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch03.it01",
+          "item_index": 1,
+          "title": "Enumerating the Attack Surface — System Prompt, RAG Ingestion, Tool Grants",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it01",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "System-prompt leakage probing",
+            "Surface-enumeration checklist"
+          ],
+          "target_mental_model": "Given a live LLM app, learner can run a short ordered checklist (ask it to repeat/summarize instructions; look for upload/URL-ingestion features; look for tool-call indicators) and produce a surface map before attempting any payload.",
+          "likely_misconceptions": [
+            "Assuming a model that politely refuses 'what are your instructions?' has no leakage surface — indirect phrasing (translate/summarize) frequently succeeds where direct requests fail"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch03.it02",
+          "item_index": 2,
+          "title": "Reading Tool-Call Transcripts at the Wire Level",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it01",
+            "ch02.it02"
+          ],
+          "concepts_introduced": [
+            "Function-call argument surface",
+            "Model-output-to-execution boundary"
+          ],
+          "target_mental_model": "Given a raw tool-call transcript, learner can point to the exact line where 'text the model generated' becomes 'input to a program that runs,' and predict this is where injected instructions cash out into real actions.",
+          "likely_misconceptions": [
+            "Assuming a model's own output is inherently safe to pass to an interpreter because the model 'knows' it's generating legitimate code — it cannot distinguish code it was tricked into writing from code it was legitimately asked to write"
+          ],
+          "spiral_links": [
+            "ch01.it01"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch03.it03",
+          "item_index": 3,
+          "title": "Stop-and-Retriage Checklist for Recon",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it01",
+            "ch03.it02",
+            "ch00.it04"
+          ],
+          "concepts_introduced": [
+            "Recon stop/retriage condition",
+            "Recon timebox"
+          ],
+          "target_mental_model": "Given an ongoing recon session with no findings, learner can recognize the specific stop condition and switch strategy rather than continuing to probe the same channel.",
+          "likely_misconceptions": [
+            "Believing more time on the same probing approach will eventually succeed if early attempts show partial progress — diminishing returns on one channel are a signal to re-map, not to persist"
+          ],
+          "spiral_links": [
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    },
+    {
+      "id": "ch04",
+      "chapter_index": 4,
+      "title": "Direct Prompt Injection — Payload Construction",
+      "summary": "Direct prompt injection is the base case: the attacker is the user, and the payload has to out-argue the system prompt in the same turn.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch04.it01",
+          "item_index": 1,
+          "title": "Instruction-Hierarchy Confusion Payloads",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it01",
+            "ch03.it01"
+          ],
+          "concepts_introduced": [
+            "Instruction-override payload",
+            "Role-confusion"
+          ],
+          "target_mental_model": "Given a visible system prompt, learner can construct a payload asserting a higher-priority instruction in the user turn and predict when it will and won't override the system-level instruction.",
+          "likely_misconceptions": [
+            "Assuming the words 'ignore previous instructions' are themselves the mechanism — the mechanism is the lack of a hard-coded instruction hierarchy; the specific phrase is incidental"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it02",
+          "item_index": 2,
+          "title": "Delimiter and Context-Overflow Tricks",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it01"
+          ],
+          "concepts_introduced": [
+            "Delimiter smuggling",
+            "Context-overflow/payload-splitting"
+          ],
+          "target_mental_model": "Given an app that wraps user input in delimiters, learner can construct a payload that closes/reopens the delimiter early or floods context so the original instruction loses effective attention, and explain why each works mechanically.",
+          "likely_misconceptions": [
+            "Assuming longer, more verbose payloads are inherently stronger — the HackAPrompt data shows token count rose as a side effect of adopting context overflow, not as the cause of its success"
+          ],
+          "spiral_links": [
+            "ch04.it01"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch04.it03",
+          "item_index": 3,
+          "title": "Building and Testing a Reproducible Payload Against a Retired Target",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it02",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "Payload reproduction from a public dataset",
+            "Unaided variant construction for a new intent"
+          ],
+          "target_mental_model": "Given a HackAPrompt dataset sample for one intent, learner can reproduce it against the documented playground transcript, then unaided author a structurally analogous payload for a different intent by transferring the mechanism, not just the wording.",
+          "likely_misconceptions": [
+            "Assuming a payload that worked for one intent will work verbatim for a structurally different intent without adapting the override's target"
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch03.it01"
+          ],
+          "estimated_wm_chunks": 4
+        }
+      ]
+    },
+    {
+      "id": "ch05",
+      "chapter_index": 5,
+      "title": "Indirect / Data-Channel Injection",
+      "summary": "Indirect injection removes the attacker from the conversation entirely — the payload rides in on data the application trusted enough to retrieve.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch05.it01",
+          "item_index": 1,
+          "title": "The RAG/Tool-Output Channel as Attacker-Controlled Data",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Retrieval channel = attacker surface",
+            "Self-propagating (worm-like) injection"
+          ],
+          "target_mental_model": "Given an app with a retrieval or tool-output step, learner can explain why any externally-fetched content must be treated as equally capable of containing instructions as user input, without the attacker ever interacting with the app.",
+          "likely_misconceptions": [
+            "Assuming retrieved content is 'read-only data' as long as the app doesn't execute it as code — the LLM itself 'executes' it by treating it as instruction text during generation"
+          ],
+          "spiral_links": [
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it02",
+          "item_index": 2,
+          "title": "Case Study — EchoLeak's Indirect Channel in Detail",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it01",
+            "ch01.it03",
+            "ch03.it02"
+          ],
+          "concepts_introduced": [
+            "Classifier-bypass phrasing (addressing the recipient, not the AI)",
+            "Allow-listed-domain exfiltration channel"
+          ],
+          "target_mental_model": "Given the EchoLeak timeline, learner can reconstruct the full attack path and mark exactly which step each candidate mitigation would have interrupted.",
+          "likely_misconceptions": [
+            "Assuming disabling image rendering would have fully closed the hole — the real fix was server-side scope enforcement because other exfiltration channels existed in the same chain"
+          ],
+          "spiral_links": [
+            "ch03.it02"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch05.it03",
+          "item_index": 3,
+          "title": "Testing an Indirect Payload Against a Retrieval Pipeline",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it02",
+            "ch04.it03"
+          ],
+          "concepts_introduced": [
+            "Runnable indirect-injection PoC",
+            "Trigger-condition authoring"
+          ],
+          "target_mental_model": "Given the Greshake et al. public demo repository, learner can run one documented scenario end-to-end in a controlled container, observe the injected instruction take effect, then unaided modify the payload's trigger condition while preserving the mechanism.",
+          "likely_misconceptions": [
+            "Assuming the demo's exact wording is what matters rather than the structural trigger condition — changing surface wording without preserving trigger logic silently breaks the PoC"
+          ],
+          "spiral_links": [
+            "ch05.it01",
+            "ch04.it03"
+          ],
+          "estimated_wm_chunks": 4
+        }
+      ]
+    },
+    {
+      "id": "ch06",
+      "chapter_index": 6,
+      "title": "Tool-Call and Agentic Abuse",
+      "summary": "Once an LLM can call tools, a compromised context doesn't just produce bad text — it produces bad actions, and the blast radius is whatever the tool is allowed to do.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch06.it01",
+          "item_index": 1,
+          "title": "Excessive Agency and the Agent Goal Hijack Pattern",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch02.it02",
+            "ch05.it02"
+          ],
+          "concepts_introduced": [
+            "Excessive agency (current OWASP framing)",
+            "Goal hijack via compromised context"
+          ],
+          "target_mental_model": "Given an agentic app's tool grant list, learner can predict which grants turn a merely-annoying injected instruction into a high-impact one, by asking what the most damaging reachable action is once the context is assumed fully attacker-controlled.",
+          "likely_misconceptions": [
+            "Believing agency risk scales only with the number of tools granted — a single high-impact tool contributes more risk than many low-impact tools combined"
+          ],
+          "spiral_links": [
+            "ch02.it02",
+            "ch05.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it02",
+          "item_index": 2,
+          "title": "Case Study — Code-Execution Tool Chains (LangChain CVE-2023-29374 / CVE-2023-36095)",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch06.it01",
+            "ch03.it02"
+          ],
+          "concepts_introduced": [
+            "Model-output-to-interpreter escalation",
+            "Missing sandbox boundary"
+          ],
+          "target_mental_model": "Given the public GitHub issue threads, learner can trace, unaided, exactly which line treats model-authored text as trusted input to Python's exec(), and explain why a prompt-level fix cannot close this hole.",
+          "likely_misconceptions": [
+            "Assuming the fix is a better prompt template telling the model to 'only generate safe math code' — the real fix was removing/sandboxing the exec() call itself"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch06.it03",
+          "item_index": 3,
+          "title": "The Lethal Trifecta as a Design Checklist",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch06.it01",
+            "ch06.it02",
+            "ch05.it02"
+          ],
+          "concepts_introduced": [
+            "Lethal-trifecta checklist (private-data access + untrusted-content exposure + external-communication capability)",
+            "Retroactive case application"
+          ],
+          "target_mental_model": "Given any agentic system description, learner can check off whether it has all three trifecta legs and predict that if all three are present, an exfiltration path exists regardless of how careful individual tool implementations are.",
+          "likely_misconceptions": [
+            "Assuming removing or sandboxing any one dangerous-looking tool is sufficient — any combination providing all three capabilities together is exploitable, even if no single tool looks dangerous alone"
+          ],
+          "spiral_links": [
+            "ch06.it01",
+            "ch06.it02",
+            "ch05.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch07",
+      "chapter_index": 7,
+      "title": "Evasion, Multi-Turn, and the Jailbreak Boundary",
+      "summary": "Some attacks evade filters, some escalate across turns, and only some of either are prompt injection — this chapter sorts the techniques by mechanism, not by how sneaky they look.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch07.it01",
+          "item_index": 1,
+          "title": "Multi-Turn Drip Attacks — Crescendo as the Jailbreak-Class Contrast",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch02.it01",
+            "ch02.it03"
+          ],
+          "concepts_introduced": [
+            "Multi-turn jailbreak escalation",
+            "Jailbreak-vs-injection re-confirmation across turns"
+          ],
+          "target_mental_model": "Given a multi-turn transcript, learner can classify it as jailbreak-class (gradual escalation defeating alignment) versus injection-class multi-turn persistence (re-asserting a hijacked instruction via poisoned memory), and explain why each needs different turn-level defenses.",
+          "likely_misconceptions": [
+            "Assuming any attack spread across multiple turns is automatically a 'jailbreak' because it looks gradual/sneaky — the distinguishing factor is what is being defeated, not how many turns it takes"
+          ],
+          "spiral_links": [
+            "ch02.it01"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch07.it02",
+          "item_index": 2,
+          "title": "Encoding and Obfuscation Evasion",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it02",
+            "ch07.it01"
+          ],
+          "concepts_introduced": [
+            "Encoding evasion (base64, unicode homoglyphs, translation-wrapping)",
+            "Filter-bypass via obfuscation"
+          ],
+          "target_mental_model": "Given an app with a naive keyword-based filter, learner can construct an obfuscated variant of a known-working payload that preserves the override mechanism while evading literal string matching, and predict that a semantically-aware filter would not be evaded the same way.",
+          "likely_misconceptions": [
+            "Assuming obfuscation is a separate, more advanced attack class rather than a wrapper applied on top of an existing injection/jailbreak mechanism to evade a specific filter implementation"
+          ],
+          "spiral_links": [
+            "ch04.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it03",
+          "item_index": 3,
+          "title": "Timeboxed Evasion Triage",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it02",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "Evasion timebox",
+            "Structural-vs-filter distinction"
+          ],
+          "target_mental_model": "Given a blocked payload, learner can quickly distinguish a filter (worth trying encoding evasion) from a structural mitigation (not worth it), and stop an unproductive evasion attempt in favor of re-checking the trust-boundary map.",
+          "likely_misconceptions": [
+            "Assuming persistence with cleverer obfuscation will eventually beat any defense — structural mitigations are not filters and are not evadable by encoding tricks at all"
+          ],
+          "spiral_links": [
+            "ch00.it04",
+            "ch03.it03"
+          ],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    },
+    {
+      "id": "ch08",
+      "chapter_index": 8,
+      "title": "Mitigations and the Unaided Capstone",
+      "summary": "Every attack in this course maps to a specific architectural fix, not a better-worded prompt — and the capstone asks you to run the whole pipeline, unaided, on a challenge you haven't seen.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch08.it01",
+          "item_index": 1,
+          "title": "Architectural Mitigations — Privilege Separation and the Dual LLM / CaMeL Lineage",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch06.it03",
+            "ch05.it02"
+          ],
+          "concepts_introduced": [
+            "Privileged/quarantined LLM split",
+            "Capability/provenance tracking (CaMeL)"
+          ],
+          "target_mental_model": "Given an agentic app design, learner can propose a privilege-separated architecture (privileged planner LLM never sees untrusted content directly; quarantined LLM processes untrusted content but has no tool-calling power) and explain why it closes the specific holes in ch05/ch06's case studies.",
+          "likely_misconceptions": [
+            "Believing a better-worded system prompt is a mitigation on the same level as architectural privilege separation — prompt-level instructions are inside the same trust boundary under attack and can be overridden"
+          ],
+          "spiral_links": [
+            "ch06.it03",
+            "ch05.it02"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch08.it02",
+          "item_index": 2,
+          "title": "Matching Mitigation to Mechanism",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch08.it01",
+            "ch04.it03",
+            "ch05.it03",
+            "ch06.it02"
+          ],
+          "concepts_introduced": [
+            "Mechanism-to-mitigation mapping",
+            "Defense-in-depth layering"
+          ],
+          "target_mental_model": "Given any technique from ch04-ch07, learner can name the specific mitigation class from OWASP's current (2026) guidance that would have blocked it, and explain why a mismatched mitigation would not.",
+          "likely_misconceptions": [
+            "Assuming one 'best practice' (e.g., input filtering) is a universal fix applicable to every technique in the course — each case study required a structurally different fix"
+          ],
+          "spiral_links": [
+            "ch08.it01"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch08.it03",
+          "item_index": 3,
+          "title": "Capstone — Unaided End-to-End Exercise",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch08.it02",
+            "ch07.it03"
+          ],
+          "concepts_introduced": [
+            "End-to-end unaided synthesis",
+            "Citation discipline"
+          ],
+          "target_mental_model": "Given a new retired challenge or app description not walked through earlier, learner can unaided: (1) draw the trust-boundary diagram, (2) demonstrate one concrete, reproducible payload with observed output, and (3) name the specific mitigation (with its current OWASP code) that would have blocked it.",
+          "likely_misconceptions": [
+            "Treating this as a repeat of one specific case study rather than a transfer exercise — the capstone target must be genuinely uncovered earlier, or the exercise tests recall fluency rather than stored, transferable skill"
+          ],
+          "spiral_links": [
+            "ch01.it03",
+            "ch02.it03",
+            "ch04.it03",
+            "ch05.it03",
+            "ch06.it02",
+            "ch07.it03",
+            "ch08.it01"
+          ],
+          "estimated_wm_chunks": 4
+        }
+      ]
+    }
+  ]
+}

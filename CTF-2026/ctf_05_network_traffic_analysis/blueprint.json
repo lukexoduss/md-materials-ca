@@ -1,0 +1,1036 @@
+{
+  "schema_version": 2,
+  "topic": "CTF 05 — Network Traffic Analysis",
+  "expertise_level": "novice",
+  "learning_goal": "Given an unfamiliar capture, state within 5 minutes what the traffic is and where the interesting stream is, then extract the payload or hidden channel — and script the extraction so it is repeatable.",
+  "learner_baseline_summary": "Target Expertise Level: novice\nGeneral Background: Computer Science student and software engineer (2-5 years hands-on: async HTTP services, relational schema design and SQL, containerisation/deployment). Broad conceptual map — distributed systems, storage-engine internals, network layering — plus reading-level literacy in economics, accounting, political science, and history. Procedural layer is thin: I can follow and audit expert reasoning, but I cannot write code, derive formulas, or carry a formal proof unaided, because school mathematics and science were studied passively rather than from my own initiative. Treat me as a well-read novice rebuilding production ability from worked examples; do not mistake fluency for mastery. For adversarial security specifically: I have no competitive-CTF history, no debugger or disassembler fluency, and no operated memory model — I can name paging and stack frames but have never traced a return address, found an offset, or written shellcode.\nTopic-Specific Background: Assumes the layered networking model (packets vs streams, DNS, TLS purpose) and CTF 01. Assumes no packet-capture, filtering, or protocol-dissection experience.\nPreferred Notation: No single preference — choose what the content demands: Python for runnable systems examples, shell transcripts for tooling, pseudocode for algorithms, LaTeX ($...$ / $$...$$) for derivations, SQL for data models. For security units prefer exact commands with observed output over prose.\nKnown Foundations: Systems vocabulary: CAP, consistency models, quorums, leader election, replication, Storage engine internals: B-tree vs LSM, write-ahead logging, query planning, Async failure handling: backpressure, idempotency, retries, queues, Network layering: packets vs streams, DNS resolution, TLS as identity + confidentiality, Algorithmic complexity intuition; divide-and-conquer; recognising dynamic programming, Relational modelling and SQL semantics: joins, indexes, normalisation, migrations, Containerisation and deployment: images, logs, stack-trace triage, HTTP request/response, cookies, headers, status codes; CRUD app authoring, Reading-level literacy in economics, accounting, political science, and history\nDo NOT Assume (teach from scratch if needed): Syntax-level code recall — I audit code but cannot write it unaided; make me produce it, never assume it, Manual derivation of formulas, Algebraic manipulation beyond rearranging a single equation, Calculus as an active tool (limits, derivatives, integrals), Probability and statistics formalism (distributions, estimators, hypothesis tests), Formal proof technique and abstraction hierarchies, Tutorial-style step-following that never requires unaided production, The OS process and memory model as an OPERATED model: stack frames, return addresses, calling conventions, syscalls as executable objects. I can name them; I have never traced or manipulated them. Re-derive from a concrete binary trace before relying on any of it., Assembly or instruction-set fluency of any kind, C-level pointer debugging (gdb, core dumps, `valgrind`), Filesystem, disk-image, or memory-image internals, Command-line forensics/RE tool fluency (Volatility, tshark, Ghidra, pwndbg), Offensive-web methodology (I have built apps, never exploited them), Firmware, MCU, UART/JTAG, or ARM/MIPS exposure, Any competitive-CTF mechanics: jeopardy scoring, flag format, triage, timeboxing, Review by re-reading. A prerequisite is 'refreshed' only when I have re-derived it from a concrete artifact and passed an unassisted production check. Passive re-reading of something I can already follow produces recall fluency, not storage strength.\nDomain [Network Traffic Analysis | novice]: known=Layered models (OSI/TCP-IP); packet vs stream; DNS resolution; TLS purpose, No hands-on packet capture, filtering, or protocol dissection (The layering mental model is solid; every packet-level mechanism is new.)",
+  "assumed_prerequisites": [
+    "Layered network model (OSI/TCP-IP)",
+    "Packets vs streams",
+    "DNS resolution",
+    "TLS as identity plus confidentiality",
+    "HTTP request/response, headers, cookies, status codes",
+    "Container basics: images, logs, stack-trace triage",
+    "CTF 01 completion"
+  ],
+  "pretraining_gaps": [
+    "Pinned, reproducible capture-analysis lab (Debian 12 or Kali container with tshark, tcpdump, scapy) — never operated before",
+    "Byte-level literacy: hex, ASCII, magic bytes, base64 — known by name, never read from raw bytes",
+    "Writing Python that slices and decodes bytes unaided (syntax-level production, not auditing)",
+    "Competitive-CTF mechanics: flag format, triage, timeboxing, stop-and-re-triage discipline",
+    "Reading a packet as nested header bytes (field offsets inside a frame) — layering is known conceptually, never traced on real bytes"
+  ],
+  "chapters": [
+    {
+      "id": "ch00",
+      "chapter_index": 0,
+      "title": "Pretraining: Lab, Bytes, Python, and Triage Rules",
+      "summary": "Build the pinned lab and the byte-level and scripting floor that every later chapter silently relies on.",
+      "is_pretraining": true,
+      "items": [
+        {
+          "id": "ch00.it01",
+          "item_index": 1,
+          "title": "Pinned capture lab and tool roles",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "Container basics: images, logs, stack-trace triage"
+          ],
+          "concepts_introduced": [
+            "Pinned Debian/Kali capture lab",
+            "Roles of capinfos, tcpdump, and tshark",
+            "Hash-then-analyse (treat pcaps as read-only evidence)"
+          ],
+          "target_mental_model": "Learner can build the lab from a blank container and say which tool answers which question. Base image: debian:12 (Kali rolling as the labelled alternative). Packages: tshark 4.0.x, tcpdump, python3-scapy, python3.11. Record the exact versions from apt-cache policy and 'tshark --version' at authoring; never paste versions from memory. Artifact: one Wireshark wiki SampleCaptures file (e.g. http.cap), sha256 recorded. Decision shown: GUI Wireshark is the free-equivalent fallback for tshark and is labelled as such; terminal tshark is chosen because it can be scripted. Timebox: 20 min. Re-triage if: apt cannot install tshark after 2 attempts, then check the container's network settings before anything else.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'tshark prints nothing, so the capture is empty'. Killed by capinfos showing a non-zero packet count, which means the filter or the file path is wrong.",
+            "A pcap can be edited in place while analysing it; the original must stay immutable and hashed."
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it02",
+          "item_index": 2,
+          "title": "Reading bytes: hex, ASCII, magic numbers, base64",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "Byte vs character vs hex digit",
+            "Printable ASCII and file magic bytes",
+            "Base64 and hex as transport encodings"
+          ],
+          "target_mental_model": "Learner can look at xxd output and say what is text, what is a file header, and what is probably base64, without running a decoder first. Artifact: a PNG, a ZIP, and a base64 string taken from a retired picoCTF Gym forensics file. Hash and source recorded. Decision shown: recognition by alphabet and length (base64 uses A-Z a-z 0-9 + / and '=' padding) comes before trying decoders; blind decoder-spraying is rejected because it wastes time and yields false positives. Timebox: 30 min. Re-triage if: 3 decoders have been tried and none produced printable output, so the data is probably not a plain encoding.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'base64 is encryption'. Killed by decoding it with no key.",
+            "One hex digit is one byte; it is half a byte."
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it03",
+          "item_index": 3,
+          "title": "Producing Python that handles bytes",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "bytes indexing and slicing",
+            "bytes.fromhex, base64.b64decode, and struct.unpack",
+            "Binary file I/O"
+          ],
+          "target_mental_model": "Learner writes, unaided, a 10-line script that reads a binary file, slices a header, and decodes a field. This is a production check, not an audit-the-code exercise. Artifact: the PNG header from ch00.it02, where the IHDR width and height are read with struct.unpack('>II', ...) and compared against 'file' output. Decision shown: bytes are used rather than str because decoding early destroys non-text data, and the failure on b'\\xff'.decode() demonstrates this. Timebox: 40 min with a blank editor. Re-triage if: the same TypeError (bytes vs str) appears 3 times, which means stopping to re-derive the type model instead of patching.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'indexing a bytes object returns a one-byte string'. Killed by running type(b'A'[0]), which gives int.",
+            "Opening a file in text mode is harmless for binary data."
+          ],
+          "spiral_links": [
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it04",
+          "item_index": 4,
+          "title": "CTF mechanics: flag format, triage, timeboxing",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it01",
+            "CTF 01 completion"
+          ],
+          "concepts_introduced": [
+            "Flag format and validating a candidate before submitting",
+            "Triage then timebox",
+            "Written stop-and-re-triage trigger"
+          ],
+          "target_mental_model": "Learner can open a retired challenge, write a one-line hypothesis, set a timebox, and name the evidence that would abandon the hypothesis. Artifact: retired picoCTF Gym problem pages (flag format picoCTF{...}), with the pages archived at authoring. Decision shown: ordering by expected time to flag; sinking time into the first plausible lead is rejected. Timebox: 15 min of triage, then 30 min per challenge in drills. Re-triage if: the clock hits 50% of the timebox with no new evidence.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'more time on one challenge always converges'. Killed by a timebox log showing no new artifacts after 20 min.",
+            "A string that looks like a flag is a flag; the format and any checksum must be validated."
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch01",
+      "chapter_index": 1,
+      "title": "Capture Anatomy and the Five-Minute Triage",
+      "summary": "Know what a capture file contains and which three statistics tell you where to look first.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch01.it01",
+          "item_index": 1,
+          "title": "What a pcap/pcapng file records",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch00.it01",
+            "Packets vs streams"
+          ],
+          "concepts_introduced": [
+            "pcap vs pcapng container",
+            "Link-layer type and per-packet timestamp",
+            "Captured length vs original length (snaplen truncation)"
+          ],
+          "target_mental_model": "Learner predicts from capinfos output whether a file is truncated, which link layer it uses, and its time span. Artifact: Wireshark wiki SampleCaptures (http.cap and one pcapng sample), with capinfos output pasted verbatim at authoring. Decision shown: capinfos first (about 2 seconds) because truncation or a wrong link layer would invalidate every later conclusion. Timebox: 10 min. Re-triage if: caplen is below origlen on most packets, since payloads are then incomplete and ch03 reassembly will fail.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'every packet in the file is a full on-the-wire packet'. Killed by capinfos showing a snaplen smaller than the packet sizes.",
+            "pcap and pcapng are interchangeable without loss; pcapng can carry comments and multiple interfaces."
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it02",
+          "item_index": 2,
+          "title": "One frame as nested header bytes",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch01.it01",
+            "ch00.it02",
+            "Layered network model (OSI/TCP-IP)"
+          ],
+          "concepts_introduced": [
+            "Frame dissection tree (Ethernet > IP > TCP/UDP > app)",
+            "Field name vs byte range",
+            "tshark -V and -x as the ground truth for a frame"
+          ],
+          "target_mental_model": "Learner can point from a field name such as ip.ttl or tcp.srcport to the exact bytes, and back. Artifact: frame 1 of a Wireshark wiki sample, with 'tshark -r f -c 1 -V -x' output pasted verbatim. Decision shown: reading raw bytes rather than trusting the dissector's label, because the dissector can mislabel non-standard ports (rejected: 'the label is the protocol'). Timebox: 30 min. Re-triage if: the byte offsets do not match the field list, so the link-layer type is probably not Ethernet.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'the Protocol column states what the traffic really is'. Killed by one HTTP flow on a non-80 port shown as unknown TCP.",
+            "Headers have fixed sizes for every layer; IP and TCP headers carry length fields."
+          ],
+          "spiral_links": [
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it03",
+          "item_index": 3,
+          "title": "Three-table triage: protocol hierarchy, conversations, endpoints",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Protocol hierarchy (-z io,phs)",
+            "Conversation table (-z conv,tcp / conv,udp)",
+            "Outlier heuristics: rare protocol, bytes, duration"
+          ],
+          "target_mental_model": "Learner runs three tshark -q -z commands and names the one conversation worth opening, with a stated reason. Artifact: one retired exercise pcap from Malware-Traffic-Analysis.net (a public archive; exact filename and hash pinned at authoring, pcap only, and the archive password is documented in that site's own instructions). Alternatives rejected: scrolling the packet list top to bottom, because it does not scale beyond about 200 packets. Timebox: 5 min (this is the learning goal's clock). Re-triage if: the protocol hierarchy shows more than 90% of bytes in one TLS conversation with nothing else suspicious, in which case go to ch05 rather than staying here.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'the largest conversation is the interesting one'. Killed by a small, long-lived or odd-port conversation holding the payload.",
+            "Statistics tables show content; they only show shape."
+          ],
+          "spiral_links": [
+            "ch01.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it04",
+          "item_index": 4,
+          "title": "Timed drill: triage one-liner from memory",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it03",
+            "ch00.it04"
+          ],
+          "concepts_introduced": [
+            "Triage command sequence recalled unaided",
+            "Written one-sentence verdict: what it is, where to look"
+          ],
+          "target_mental_model": "Learner writes the triage command set from memory in under 5 minutes on a pcap not previously seen and records a one-sentence verdict. Artifact: a second pinned Malware-Traffic-Analysis.net retired exercise pcap. The learner's answer is compared with the published write-up only after submission. Timebox: 5 min per capture, 3 captures. Re-triage if: the verdict is not written by minute 5; a log of what was missing is recorded and the drill is repeated after 24 hours (re-production, not re-reading).",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'I remember the commands, so I can skip the drill'. Killed by the first timed run, where a command flag is missing.",
+            "Triage must be exhaustive; it must be fast and falsifiable."
+          ],
+          "spiral_links": [
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    },
+    {
+      "id": "ch02",
+      "chapter_index": 2,
+      "title": "Filters Are the Speed: Display Filters, BPF, and Field Extraction",
+      "summary": "Replace scrolling with precise filters and field-extraction pipelines.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch02.it01",
+          "item_index": 1,
+          "title": "Display filter grammar",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Field comparison and boolean operators",
+            "Field existence vs value test",
+            "String operators: contains, matches"
+          ],
+          "target_mental_model": "Learner writes a filter for 'HTTP requests to any host other than X containing a given string' and predicts its hit count before running it. Artifact: Wireshark wiki http.cap, with the hit counts pasted verbatim at authoring. Alternatives rejected: Find Packet (a one-off search, not repeatable). Timebox: 25 min. Re-triage if: a filter returns 0 packets twice; check the field name with 'tshark -G fields | grep' before editing the expression.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'ip.addr != X excludes X'. Killed by the output still showing X (since it matches if either address differs); !(ip.addr == X) is the fix.",
+            "'contains' is case-insensitive; it is not."
+          ],
+          "spiral_links": [
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it02",
+          "item_index": 2,
+          "title": "BPF capture filters are a different language",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch02.it01"
+          ],
+          "concepts_introduced": [
+            "BPF primitives (host, port, proto)",
+            "Capture-time vs display-time filtering",
+            "Why BPF cannot see application fields"
+          ],
+          "target_mental_model": "Learner picks the right filter language for a task and explains why a BPF expression cannot select 'HTTP POST'. Artifact: tcpdump -r on the same sample as ch02.it01, with outputs pasted at authoring. Decision shown: BPF for fast prefiltering of large files before conversion, display filters for anything protocol-aware. Timebox: 15 min. Re-triage if: a tcpdump filter parse error appears; check whether a display-filter syntax slipped into BPF.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'the same filter string works in tcpdump and Wireshark'. Killed by the syntax error on 'ip.src == 1.2.3.4' in tcpdump.",
+            "Filtering a file deletes the other packets; the original is untouched."
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it03",
+          "item_index": 3,
+          "title": "Field extraction and stack-counting pipelines",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it01",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "tshark -T fields -e with -E separators",
+            "sort | uniq -c as stack counting",
+            "Rare value as signal"
+          ],
+          "target_mental_model": "Learner pipes a field into sort | uniq -c | sort -n and reads the anomaly in the tail (rare values are the lead, not the common ones). Artifact: UDP-heavy retired picoCTF 2019 'shark on wire 2' pcap (pinned from the archive), run on a count of udp.srcport and udp.dstport values. Decision shown: counting is chosen over eyeballing; sampling the first 100 packets is rejected because rare packets may sit anywhere. Timebox: 20 min. Re-triage if: the counts are flat (no rare values), meaning the signal is probably in the payload or in ordering, not the field.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'the most frequent value is the interesting one'. Killed by the sorted tail revealing the odd value.",
+            "tshark -e prints the field for every packet; it prints blanks when the field is absent."
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it04",
+          "item_index": 4,
+          "title": "Timed drill: write the filter and extractor from memory",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it03"
+          ],
+          "concepts_introduced": [
+            "Unaided filter composition under a clock",
+            "Verification of a filter by hit count"
+          ],
+          "target_mental_model": "Learner writes the display filter or extraction pipeline from memory, timed, and verifies it with a hit count before reading the answer. Artifact: retired picoCTF 2022 'Packets Primer' pcap (flag in a packet payload; pin the file and hash at authoring) plus two unseen retired Gym pcaps. Timebox: 10 min each. Re-triage if: 5 minutes pass with a filter that returns 0 or all packets; restart from stack-counting.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'grepping the whole pcap for the flag prefix always works'. Killed by an encoded or split flag.",
+            "A filter that returns packets is a filter that is right; it must be verified against the question."
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch02.it03"
+          ],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    },
+    {
+      "id": "ch03",
+      "chapter_index": 3,
+      "title": "Streams: Identity, Reassembly, and Finding the Interesting One",
+      "summary": "Turn a pile of packets into ordered per-conversation byte streams and rank them.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch03.it01",
+          "item_index": 1,
+          "title": "TCP stream identity and handshake flags",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch02.it01",
+            "Packets vs streams"
+          ],
+          "concepts_introduced": [
+            "4-tuple and tcp.stream index",
+            "SYN, SYN-ACK, ACK, FIN, RST",
+            "Sequence numbers as byte offsets",
+            "Relative vs raw sequence numbers"
+          ],
+          "target_mental_model": "Learner reads a flag column and says where a connection started, ended, or was reset, and predicts the next seq number from seq plus payload length. Artifact: Wireshark wiki tcp-ethereal-file1.trace, with the handshake output pasted verbatim at authoring. Decision shown: stream index from the dissector over manual 4-tuple matching, because it handles port reuse. Timebox: 30 min. Re-triage if: seq arithmetic fails twice, then check for retransmission or capture loss before doubting the model.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'one TCP connection equals one 4-tuple forever'. Killed by a reused 4-tuple with a new SYN.",
+            "Sequence numbers count packets; they count bytes."
+          ],
+          "spiral_links": [
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch03.it02",
+          "item_index": 2,
+          "title": "Reassembly and following a stream",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it01",
+            "ch02.it03"
+          ],
+          "concepts_introduced": [
+            "Segment reassembly",
+            "tshark -z follow,tcp,ascii,N",
+            "Retransmission, duplicates, and out-of-order flags"
+          ],
+          "target_mental_model": "Learner extracts one stream's bytes in both directions and explains why a message spanning several segments appears whole only after reassembly. Artifact: retired picoCTF 'Wireshark doo dooo do doo...' pcap (pin from the archive), with follow output pasted at authoring. Alternatives rejected: grep on raw packets, which breaks when a string spans a segment boundary. Timebox: 20 min. Re-triage if: the followed text is garbled; check the direction, compression, or encryption before editing the filter.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'one packet is one message'. Killed by a string split across two segments, which a per-packet grep misses.",
+            "Follow Stream output is the original bytes; ASCII view can lose non-printable data, so use raw."
+          ],
+          "spiral_links": [
+            "ch03.it01",
+            "ch02.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it03",
+          "item_index": 3,
+          "title": "Ranking streams: UDP flows, asymmetry, first bytes",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch03.it02",
+            "ch01.it03"
+          ],
+          "concepts_introduced": [
+            "Stream ranking by bytes, duration, and direction asymmetry",
+            "UDP pseudo-streams (udp.stream)",
+            "First-bytes check"
+          ],
+          "target_mental_model": "Learner shortlists three candidate streams in under 3 minutes and explains each choice with a field value. Artifact: retired picoCTF 2019 'shark on wire 1' pcap (pinned from the archive); udp.stream used instead of tcp.stream. Decision shown: rank by first-bytes and odd direction ratio; ranking by size alone is rejected because it surfaces bulk transfers. Timebox: 15 min. Re-triage if: all candidate streams look like noise after 3 inspections; revisit the protocol hierarchy for a missed protocol.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'UDP has no streams so there is nothing to follow'. Killed by udp.stream indexing and a Follow UDP Stream view.",
+            "The interesting stream is always TCP."
+          ],
+          "spiral_links": [
+            "ch01.it03",
+            "ch03.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it04",
+          "item_index": 4,
+          "title": "Timed drill: find the stream, follow it, decode it",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "Triage-to-extraction handoff",
+            "Unaided follow-stream command"
+          ],
+          "target_mental_model": "Learner goes from a cold pcap to the followed stream's bytes, with the filter and commands written from memory. Artifact: two unseen retired Gym pcaps (pinned and hashed). Timebox: 12 min each. Re-triage if: the minute-6 checkpoint has no stream candidate; return to ch01 triage tables.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'following the first stream is a fair sample'. Killed by the target living in a later stream index.",
+            "Ranking is only for large captures; it is also a way to justify a hypothesis."
+          ],
+          "spiral_links": [
+            "ch03.it02",
+            "ch01.it04"
+          ],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    },
+    {
+      "id": "ch04",
+      "chapter_index": 4,
+      "title": "Cleartext Protocols: Objects, Files, and Credentials",
+      "summary": "Pull files and credentials out of HTTP, FTP, Telnet, and mail protocols and verify what was carved.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch04.it01",
+          "item_index": 1,
+          "title": "HTTP in captures and object export",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it02",
+            "HTTP request/response, headers, cookies, status codes"
+          ],
+          "concepts_introduced": [
+            "Request/response pairing",
+            "Content-Type, Content-Length, chunked, gzip",
+            "tshark --export-objects http"
+          ],
+          "target_mental_model": "Learner exports every HTTP object and explains why a size or hash differs when the transfer was chunked or compressed. Artifact: Wireshark wiki http.cap, with the exported file list pasted verbatim at authoring. Alternatives rejected: copying bytes out of Follow Stream (loses chunk framing handling). Timebox: 20 min. Re-triage if: the exported file will not open; check Content-Encoding and chunking before changing tools.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'the response body is the file'. Killed by a gzip or chunked body whose magic bytes do not match.",
+            "HTTP is stateless so each request can be analysed alone; cookies and sessions link requests."
+          ],
+          "spiral_links": [
+            "ch03.it02",
+            "ch02.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it02",
+          "item_index": 2,
+          "title": "Carving and verifying files from streams",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it01",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "Header/body boundary (CRLF CRLF)",
+            "Magic-byte validation with file",
+            "Integrity check by hash or format parse"
+          ],
+          "target_mental_model": "Learner cuts a payload at the correct boundary and proves it is intact with file and a hash comparison. Artifact: an image or archive transferred in a retired picoCTF Gym pcap (pinned at authoring). Decision shown: validating by format (the file parses) over eyeballing; carving by guessing offsets is rejected. Timebox: 25 min. Re-triage if: the carved file fails to parse twice; compare byte counts with Content-Length, since truncation is the usual cause.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'the file starts at byte 0 of the stream'. Killed by the HTTP headers preceding the magic bytes.",
+            "A file that opens must be complete; truncated images may still render."
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch04.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it03",
+          "item_index": 3,
+          "title": "FTP, Telnet, and mail credentials",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch03.it02",
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "FTP control vs data channel (PASV port)",
+            "Telnet as per-keystroke packets",
+            "Base64-encoded SMTP/POP3 auth"
+          ],
+          "target_mental_model": "Learner recovers a login and a transferred file from an FTP session, and a password from a Telnet or mail session, naming which stream holds which. Artifact: Wireshark wiki SampleCaptures (ftp, telnet, smtp examples; pinned at authoring). Alternatives rejected: following only the control channel, which misses the data channel. Timebox: 25 min. Re-triage if: the file bytes are not found; look for the data connection on a high port from the PASV reply.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'FTP sends the file over port 21'. Killed by the PASV reply naming a different port.",
+            "Telnet text appears as whole lines in the packet list; keystrokes are often one packet each."
+          ],
+          "spiral_links": [
+            "ch03.it01",
+            "ch03.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it04",
+          "item_index": 4,
+          "title": "Timed drill: export, carve, verify",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it02",
+            "ch04.it03"
+          ],
+          "concepts_introduced": [
+            "Unaided export command",
+            "Verification step written before submitting"
+          ],
+          "target_mental_model": "Learner writes from memory the commands that export an object and verify its format and hash, on an unseen capture. Artifact: unseen retired Gym pcap with a transferred file (pinned and hashed). Timebox: 15 min. Re-triage if: no HTTP or FTP objects are found by minute 5; return to the protocol hierarchy for an encrypted or tunnelled flow.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'no HTTP objects means no files'. Killed by files transferred over another protocol or inside a tunnel.",
+            "Exporting is enough; the file must be validated."
+          ],
+          "spiral_links": [
+            "ch04.it01",
+            "ch03.it04"
+          ],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    },
+    {
+      "id": "ch05",
+      "chapter_index": 5,
+      "title": "Encrypted Traffic: Decrypt with Keys, Reason from Metadata",
+      "summary": "Decide between decrypting with supplied key material and extracting what encrypted traffic still reveals.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch05.it01",
+          "item_index": 1,
+          "title": "What a TLS handshake exposes on the wire",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch03.it02",
+            "TLS as identity plus confidentiality"
+          ],
+          "concepts_introduced": [
+            "ClientHello, ServerHello, Certificate records",
+            "SNI and certificate subject",
+            "Visible metadata: sizes and timing"
+          ],
+          "target_mental_model": "Learner states from a handshake which server name was requested, which version and cipher were chosen, and what remains observable after encryption starts. Artifact: Wireshark wiki SampleCaptures TLS example (pinned at authoring), with tshark -Y tls.handshake output pasted verbatim. Decision shown: read the handshake before concluding the traffic is opaque. Timebox: 20 min. Re-triage if: no handshake is present; the capture started mid-session and decryption will be impossible.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'encrypted traffic reveals nothing'. Killed by SNI, certificate fields, and packet sizes read from the capture.",
+            "TLS 1.3 hides SNI by default; it is usually still visible in the ClientHello unless ECH is used."
+          ],
+          "spiral_links": [
+            "ch03.it01",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it02",
+          "item_index": 2,
+          "title": "Decrypting with a key log or an RSA private key",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it01",
+            "ch02.it03"
+          ],
+          "concepts_introduced": [
+            "SSLKEYLOGFILE and tls.keylog_file",
+            "RSA private key decryption and its non-PFS limit",
+            "Verifying that decryption worked"
+          ],
+          "target_mental_model": "Learner decrypts a flow with the correct material, chooses between a key log and an RSA key by the negotiated cipher, and confirms success from decrypted HTTP appearing. Artifact: Wireshark wiki rsasnakeoil2 sample with its published key (a free and legitimate lab artifact; pinned and hashed at authoring), plus a key-log sample from the same wiki section. Decision shown: RSA key only for non-forward-secret suites; a key log works for ephemeral suites. Timebox: 25 min. Re-triage if: decryption yields no HTTP after 2 attempts; check cipher suite, key log format, and TLS version.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'the server's private key decrypts any TLS capture'. Killed by an ECDHE suite where the RSA key produces nothing.",
+            "A wrong key produces garbled output; usually it produces no application data at all."
+          ],
+          "spiral_links": [
+            "ch05.it01",
+            "ch03.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it03",
+          "item_index": 3,
+          "title": "Metadata-only analysis when no key exists",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch05.it01",
+            "ch01.it03"
+          ],
+          "concepts_introduced": [
+            "Certificate fields as identity evidence",
+            "Per-flow size pattern",
+            "Inter-arrival regularity (beacon-like timing)"
+          ],
+          "target_mental_model": "Learner states from tables alone whether a TLS flow looks like browsing or like a periodic channel, with the numbers cited. Artifact: a retired Malware-Traffic-Analysis.net exercise pcap with an encrypted C2-style flow (pinned at authoring; the write-up is read only after the learner's verdict). Decision shown: report the pattern as a hypothesis with its evidence; claiming content is rejected. Timebox: 15 min. Re-triage if: no pattern emerges from 3 views; stop, mark the stream as unresolved, and move on.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'a regular interval proves malware'. Killed by a legitimate periodic update check showing the same timing.",
+            "Certificate trust equals traffic safety; a valid certificate says nothing about the payload."
+          ],
+          "spiral_links": [
+            "ch01.it03",
+            "ch03.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it04",
+          "item_index": 4,
+          "title": "Timed drill: decrypt and extract",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it02",
+            "ch04.it01"
+          ],
+          "concepts_introduced": [
+            "Decryption options on the command line",
+            "Decrypted-object export"
+          ],
+          "target_mental_model": "Learner writes from memory the tshark command with the decryption preference and exports the decrypted object. Artifact: a retired Gym pcap with accompanying key material (pinned and hashed); the key file is used only if the challenge itself provides it. Timebox: 12 min. Re-triage if: decryption is not confirmed by minute 6; recheck the key file and the cipher suite.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'GUI preferences persist into tshark'. Killed by the command-line run producing no decrypted data without -o.",
+            "Decryption either fully works or fails; partial decryption occurs when the capture misses the handshake."
+          ],
+          "spiral_links": [
+            "ch05.it02",
+            "ch04.it04"
+          ],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    },
+    {
+      "id": "ch06",
+      "chapter_index": 6,
+      "title": "Hidden Channels and Layered Encodings",
+      "summary": "Recognise data hidden in header fields, ICMP, and DNS, and peel encodings by recognition.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch06.it01",
+          "item_index": 1,
+          "title": "Header-field covert channels (ports, TTL, IP ID)",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it03",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "Header field as a data carrier",
+            "Anomaly signature: varying value where the protocol expects a constant",
+            "Reconstruction in packet order"
+          ],
+          "target_mental_model": "Learner identifies a field whose values vary in a way no protocol would, orders by frame.number, and maps values to characters. Artifact: retired picoCTF 2019 'shark on wire 2' pcap (pinned from the archive; observed values pasted at authoring and never reconstructed from memory). Alternatives rejected: payload search, since the payloads are decoys. Timebox: 25 min. Re-triage if: the field values show no consistent mapping to printable ASCII after trying an offset and a shift; consider another field.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'hidden data lives in the payload'. Killed by empty or meaningless payloads while a header field varies.",
+            "Packet order in a capture is the data order; verify with timestamps or seq values."
+          ],
+          "spiral_links": [
+            "ch02.it03",
+            "ch03.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it02",
+          "item_index": 2,
+          "title": "ICMP payload channels",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch06.it01",
+            "ch02.it01"
+          ],
+          "concepts_introduced": [
+            "Echo request/reply data field",
+            "Normal ping payload pattern vs anomaly",
+            "Size and content as the signal"
+          ],
+          "target_mental_model": "Learner compares ICMP payload sizes and contents against the expected fixed pattern and flags the divergence. Artifact: a retired public CTF ICMP-exfiltration pcap pinned from a public archive at authoring; if none can be verified, use a Wireshark wiki ICMP sample for the normal baseline and a clearly labelled self-generated capture (ping -p on the lab container) as the anomaly, never presented as a CTF artifact. Timebox: 20 min. Re-triage if: payloads are identical across packets; the channel is probably elsewhere (timing or sizes).",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'ICMP carries no data so it is ignorable'. Killed by echo payloads containing varying bytes.",
+            "Each ICMP packet in a flow carries a unique message; replies often mirror the request."
+          ],
+          "spiral_links": [
+            "ch06.it01",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it03",
+          "item_index": 3,
+          "title": "DNS tunnelling and exfiltration",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch06.it01",
+            "ch02.it03",
+            "DNS resolution"
+          ],
+          "concepts_introduced": [
+            "Long or high-entropy query labels",
+            "Many unique subdomains under one parent domain",
+            "TXT/NULL record payloads and label decoding"
+          ],
+          "target_mental_model": "Learner extracts dns.qry.name, groups by parent domain, finds the carrier domain, and decodes the labels. Artifact: retired picoCTF 'Wireshark twoo twooo two twoo...' pcap (pinned; the decoy-versus-real domain evidence pasted at authoring), plus any dnscat2 or iodine sample capture from the tools' public documentation, labelled as a tool sample rather than a CTF. Alternatives rejected: reading each query by eye. Timebox: 25 min. Re-triage if: decoding labels gives binary garbage; check whether they are compressed or encrypted.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'the domain with the most queries is the channel'. Killed by decoy domains being queried more often than the carrier.",
+            "DNS is only name resolution; any label or record can carry data."
+          ],
+          "spiral_links": [
+            "ch02.it03",
+            "ch06.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it04",
+          "item_index": 4,
+          "title": "Peeling encodings by recognition",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it02",
+            "ch03.it02"
+          ],
+          "concepts_introduced": [
+            "Alphabet and length fingerprints (hex, base32, base64)",
+            "ROT13 and single-byte XOR as lightweight obfuscation",
+            "Layer-by-layer decode with a stop condition"
+          ],
+          "target_mental_model": "Learner classifies a blob by its alphabet and length, applies one decoder, and checks the result before applying another. Artifact: the followed stream from retired picoCTF 'Wireshark doo dooo do doo...' (decoded text; pinned and output pasted at authoring). Alternatives rejected: running every decoder in a loop. Timebox: 15 min. Re-triage if: 3 layers deep with no printable output; reconsider whether the blob is encrypted.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'any blob of letters is base64'. Killed by a decode that yields non-printable bytes, while a ROT13 shift yields readable text.",
+            "Decoding once always finishes the job; nested layers are common."
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch03.it02"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch06.it05",
+          "item_index": 5,
+          "title": "Timed drill: spot the channel and decode it",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch06.it02",
+            "ch06.it03",
+            "ch06.it04"
+          ],
+          "concepts_introduced": [
+            "Channel-type identification from tables",
+            "Unaided filter and decode pipeline"
+          ],
+          "target_mental_model": "Learner names the channel type (header field, ICMP, DNS, or encoding layer), writes the filter, and decodes it, all from memory. Artifact: two unseen retired Gym pcaps (pinned and hashed) with different channel types. Timebox: 15 min each. Re-triage if: no anomaly has been named by minute 7; recount fields in ch02 style.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'it is always DNS or payload'. Killed by a header-field channel in the second drill capture.",
+            "Having seen each channel once means recognising it again; recognition is trained by cold captures."
+          ],
+          "spiral_links": [
+            "ch06.it01",
+            "ch06.it03",
+            "ch03.it04"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch07",
+      "chapter_index": 7,
+      "title": "Scripting the Extraction So It Is Repeatable",
+      "summary": "Turn a manual extraction into a script that reproduces the result from the pcap alone.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch07.it01",
+          "item_index": 1,
+          "title": "tshark as a stable shell pipeline",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it03",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "-Y with -T fields -e as a deterministic output",
+            "Separator and quoting options",
+            "Python subprocess wrapper around tshark"
+          ],
+          "target_mental_model": "Learner writes a pipeline and a Python subprocess call that return identical output on repeated runs. Artifact: the 'shark on wire 2' pcap used in ch06.it01 (same hash). Decision shown: tshark for speed and fidelity; scapy only when per-packet logic is needed. Timebox: 25 min. Re-triage if: output varies between runs; pin tshark options and check locale or field-order assumptions.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'a successful run means the pipeline is repeatable'. Killed by a second run on a different pcap breaking on a missing field.",
+            "Shell one-liners are scripts; they need inputs, outputs, and checks."
+          ],
+          "spiral_links": [
+            "ch02.it03",
+            "ch06.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it02",
+          "item_index": 2,
+          "title": "Scapy parsing with layer guards",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it01",
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "PcapReader streaming vs rdpcap loading",
+            "Layer access (pkt[UDP].sport) and presence tests",
+            "Handling malformed or missing layers"
+          ],
+          "target_mental_model": "Learner writes a loop that reads a pcap and pulls a field without crashing on packets lacking that layer. Artifact: python3-scapy from Debian 12 (version recorded with apt-cache policy at authoring), run on the ch06.it01 pcap. Decision shown: guard with 'UDP in pkt' rather than try/except everywhere, because silent exceptions hide missing data. Timebox: 30 min. Re-triage if: the script raises IndexError on the third packet; add the guard before anything else.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'every packet has a UDP layer'. Killed by an IndexError on the first non-UDP packet.",
+            "rdpcap is fine for any file size; large files exhaust memory."
+          ],
+          "spiral_links": [
+            "ch07.it01",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it03",
+          "item_index": 3,
+          "title": "Reassembling a stream in code",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it02",
+            "ch03.it01",
+            "ch03.it02"
+          ],
+          "concepts_introduced": [
+            "Order by sequence number, not capture order",
+            "Drop retransmissions and duplicates",
+            "Separate directions"
+          ],
+          "target_mental_model": "Learner writes a reassembler that outputs the same bytes as tshark's follow stream and compares them by hash. Artifact: the stream from retired picoCTF 'Wireshark doo dooo do doo...' (same pinned pcap as ch06.it04). Decision shown: compare against tshark output as an oracle; trusting the script because it prints text is rejected. Timebox: 40 min. Re-triage if: hashes differ after 2 fixes; inspect retransmissions or out-of-order segments in the packet list.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'concatenating payloads in capture order reproduces the stream'. Killed by a hash mismatch caused by a retransmission.",
+            "Relative sequence numbers appear in the raw packet; the raw value is absolute."
+          ],
+          "spiral_links": [
+            "ch03.it01",
+            "ch03.it02",
+            "ch07.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it04",
+          "item_index": 4,
+          "title": "Repeatable extractor structure: inputs, outputs, assertions",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it03",
+            "ch04.it02"
+          ],
+          "concepts_introduced": [
+            "CLI contract: pcap in, artifact and hash out",
+            "Assertions on expected formats",
+            "Test on two captures, not one"
+          ],
+          "target_mental_model": "Learner produces a script that takes a pcap path, writes the extracted artifact, prints its sha256, and fails loudly on unexpected input. Artifact: the ch04.it02 carved file and the ch06.it01 decoded string, both pinned. Decision shown: assert on magic bytes or printable ratio, because a quietly wrong extraction is worse than a crash. Timebox: 30 min. Re-triage if: the script only works on one pcap; generalise or document the assumption.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'it printed the right thing once, so it is done'. Killed by the same script failing on a second capture.",
+            "Hard-coded stream numbers are fine; derive them from the data."
+          ],
+          "spiral_links": [
+            "ch04.it02",
+            "ch07.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it05",
+          "item_index": 5,
+          "title": "Timed drill: rebuild an extractor from a blank file",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it04"
+          ],
+          "concepts_introduced": [
+            "Unaided script production under a clock",
+            "Self-check against a known hash"
+          ],
+          "target_mental_model": "Learner writes an extractor from a blank file for a channel solved earlier (header-field or reassembly) and confirms the output hash. Artifact: the 'shark on wire 2' pcap with its recorded hash. Timebox: 20 min. Re-triage if: no output by minute 10; fall back to the tshark pipeline and record which scapy step blocked progress.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'I can reuse yesterday's script, so I can write it'. Killed by a blank-file run where syntax recall fails.",
+            "Understanding the algorithm equals being able to type it; production must be practised."
+          ],
+          "spiral_links": [
+            "ch07.it01",
+            "ch07.it02",
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    },
+    {
+      "id": "ch08",
+      "chapter_index": 8,
+      "title": "Capstone: Cold Captures Under the Clock",
+      "summary": "Integrate triage, filtering, stream selection, extraction, and scripting on unseen retired captures with explicit stop conditions.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch08.it01",
+          "item_index": 1,
+          "title": "Signature-to-technique decision table",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch04.it04",
+            "ch05.it04",
+            "ch06.it05"
+          ],
+          "concepts_introduced": [
+            "Artifact signature to technique mapping",
+            "Cheapest-test-first ordering",
+            "Branch exits to other chapters"
+          ],
+          "target_mental_model": "Learner can state, for each triage signature (cleartext objects, TLS only, odd UDP or ICMP, high-count DNS), the first test to run and what result sends them down another branch. Artifact: the triage outputs from the learner's own ch01 to ch06 runs, not a pre-supplied table. Decision shown: ordering by cost and information gain; trying techniques in chapter order is rejected. Timebox: 20 min. Re-triage if: two branches both look plausible; run the cheaper discriminating test first.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'the technique list is a checklist run top to bottom'. Killed by an early signature that skips most of it.",
+            "A table built by re-reading is storage; only a table rebuilt from production persists."
+          ],
+          "spiral_links": [
+            "ch01.it03",
+            "ch04.it01",
+            "ch05.it03",
+            "ch06.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it02",
+          "item_index": 2,
+          "title": "Cold drill A: stream-based extraction",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch08.it01",
+            "ch07.it04"
+          ],
+          "concepts_introduced": [
+            "Five-minute verdict on an unseen pcap",
+            "Extraction then script"
+          ],
+          "target_mental_model": "Learner states what the traffic is and which stream matters within 5 minutes, extracts the payload, then scripts it within the remaining timebox. Artifact: unseen retired Gym or Malware-Traffic-Analysis.net pcap (pinned, hashed, and not previously viewed). Timebox: 5 min verdict, 25 min extraction, 20 min script. Re-triage if: the verdict is not recorded by minute 5, or a hypothesis has no new evidence after 10 minutes.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'the first plausible stream is the answer'. Killed by an extracted file that fails validation.",
+            "A manual extraction is the finish line; the script is part of the goal."
+          ],
+          "spiral_links": [
+            "ch03.it04",
+            "ch04.it04",
+            "ch07.it05"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it03",
+          "item_index": 3,
+          "title": "Cold drill B: encrypted or covert channel",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch08.it01",
+            "ch07.it04"
+          ],
+          "concepts_introduced": [
+            "Channel-type decision on a cold pcap",
+            "Scripted recovery of a covert channel"
+          ],
+          "target_mental_model": "Learner decides between decrypting, metadata-only reporting, and a covert-channel hunt, then extracts and scripts the result. Artifact: unseen retired Gym pcap with either supplied key material or a covert channel (pinned and hashed). Timebox: 5 min verdict, 30 min extraction, 20 min script. Re-triage if: the minute-15 checkpoint has no candidate channel; return to field stack-counting and the protocol hierarchy.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'encrypted means no solution here'. Killed by a supplied key log or a covert channel in headers.",
+            "Covert channels are always in DNS; field and ICMP channels occur as well."
+          ],
+          "spiral_links": [
+            "ch05.it04",
+            "ch06.it05",
+            "ch07.it05"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it04",
+          "item_index": 4,
+          "title": "Post-mortem: failed paths and the filter sheet rebuilt from memory",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch08.it02",
+            "ch08.it03"
+          ],
+          "concepts_introduced": [
+            "Failed-path log: hypothesis, killing evidence, correction",
+            "Spaced re-production of filters and scripts"
+          ],
+          "target_mental_model": "Learner records each wrong hypothesis from the capstone drills with the evidence that killed it, then rebuilds a personal filter and command sheet from memory and checks it against a fresh run, not against notes. Artifact: the learner's own drill logs plus the retired captures used throughout. Timebox: 30 min. Re-triage if: more than 3 sheet entries fail on re-run; those units are scheduled for production re-drills before the next attempt.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: 'rereading my notes refreshes the skill'. Killed by entries failing on a fresh unaided run.",
+            "Failures are only a cost; logged failed paths shorten future triage."
+          ],
+          "spiral_links": [
+            "ch01.it04",
+            "ch02.it04",
+            "ch07.it05",
+            "ch08.it02"
+          ],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    }
+  ]
+}

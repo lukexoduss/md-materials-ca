@@ -1,0 +1,1080 @@
+{
+  "schema_version": 2,
+  "topic": "CTF 04 — Digital Forensics",
+  "expertise_level": "novice",
+  "learning_goal": "Given a disk image or memory dump and a question (\"what did the user exfiltrate, and when\"), produce a defensible timeline with cited artifacts, and state which conclusions the evidence cannot support — unaided.",
+  "learner_baseline_summary": "",
+  "assumed_prerequisites": [
+    "CTF 01 file and format internals",
+    "Hexdump reading and struct layout (from CTF 01)",
+    "Relational modelling and SQL semantics",
+    "Write-ahead logging concept",
+    "B-tree index structure concept",
+    "Network layering and DNS resolution concept",
+    "HTTP request/response, headers, cookies",
+    "Container logs and stack-trace triage",
+    "Basic Linux shell (pipes, grep, cd, ls)",
+    "Read-level Python (audit only; production taught in-course)"
+  ],
+  "pretraining_gaps": [
+    "Evidence integrity: hashing, read-only attachment, image vs copy",
+    "Time as data: Unix epoch, Windows FILETIME, UTC vs local storage, clock skew",
+    "Forensic-CTF mechanics: jeopardy scoring, flag format, triage, timeboxing",
+    "Claim / supporting artifact / falsifying artifact ledger discipline",
+    "Block devices, sectors, partitions, and LBA-to-byte offset arithmetic",
+    "Filesystem internals: directory entry vs metadata record vs data runs; allocation flags",
+    "NTFS MFT and ext4 inode/journal structures",
+    "Windows registry hives, user-activity artifacts, and event/change journals",
+    "Operated virtual-memory model (maps, translation) re-derived from a live trace",
+    "Memory-image structure, symbol tables, and pool scanning vs list walking",
+    "Command-line forensic tool fluency (Sleuth Kit, plaso, Volatility 3, regipy)",
+    "Negative evidence and coverage statements"
+  ],
+  "chapters": [
+    {
+      "id": "ch00",
+      "chapter_index": 0,
+      "title": "Forensic Field Discipline",
+      "summary": "Before touching an artifact, learn to preserve it, to read its clocks, to budget time against it, and to write every finding as a claim with a falsifier.",
+      "is_pretraining": true,
+      "items": [
+        {
+          "id": "ch00.it01",
+          "item_index": 1,
+          "title": "Evidence Integrity and Read-Only Handling",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "Basic Linux shell (pipes, grep, cd, ls)"
+          ],
+          "concepts_introduced": [
+            "Cryptographic hash as integrity witness",
+            "Read-only block-device attach vs read-only mount",
+            "Image vs file copy (dd raw, E01)"
+          ],
+          "target_mental_model": "Predict whether an operation can change evidence bytes, then prove it with sha256sum before and after. Env: Kali rolling; coreutils sha256sum, util-linux losetup -r, ewf-tools for E01 (apt; record exact versions at run time). Artifact: NIST CFReDS Hacking Case image (SCHARDT.001) checked against its published hash. Chosen: losetup -r plus mount -o ro,noload. Rejected: a plain mount, because journaling filesystems may replay on mount; the learner observes the hash result, not assumes it. Failed path: 'a read-only mount cannot alter the image' is killed by a hash diff on a learner-built dirty ext4 image. Timebox 40 min; stop and re-download if the hash differs from the published value, and do not analyze.",
+          "likely_misconceptions": [
+            "Mounting with -o ro guarantees the image bytes are unchanged",
+            "A hash proves the evidence is authentic rather than only unchanged since hashing"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it02",
+          "item_index": 2,
+          "title": "Time as Data: Epochs, Zones, and Skew",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "Read-level Python (audit only; production taught in-course)",
+            "Hexdump reading and struct layout (from CTF 01)"
+          ],
+          "concepts_introduced": [
+            "Unix epoch vs Windows FILETIME (100 ns ticks since 1601)",
+            "UTC vs local-time storage per format (FAT vs NTFS)",
+            "Clock skew as a bounded, measurable error"
+          ],
+          "target_mental_model": "Convert a raw 8-byte FILETIME and a Unix epoch value to a UTC string unaided in Python (struct, datetime), and state which format stores local vs UTC. Env: Debian stable, python3 stdlib only. Artifact: timestamp bytes taken from an MFT record of the CFReDS Hacking Case image. Chosen: normalise everything to UTC at ingest. Rejected: converting at display time, because mixed zones silently corrupt ordering. Failed path: 'timestamp = when the event happened' is killed by comparing a system clock reading in the image with a known-good reference, which shows skew. Timebox 60 min; re-triage if converted dates fall outside the plausible case window (likely wrong epoch or endianness).",
+          "likely_misconceptions": [
+            "A timestamp records true wall-clock time rather than what the machine clock said",
+            "All filesystems store timestamps in UTC"
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it03",
+          "item_index": 3,
+          "title": "Forensic CTF Mechanics: Scoring, Flags, Triage, Timeboxing",
+          "knowledge_type": "factual",
+          "prerequisites": [
+            "Basic Linux shell (pipes, grep, cd, ls)"
+          ],
+          "concepts_introduced": [
+            "Jeopardy scoring and flag-format conventions",
+            "Triage: cheapest discriminating artifact first",
+            "Timebox and re-triage trigger"
+          ],
+          "target_mental_model": "Given a retired forensics challenge statement, list the first three cheap checks, set a timebox per question, and name the condition that forces a switch of approach. Artifact: archived retired forensics challenge write-ups from public CTF archives (retired only; no live event material). Chosen: cheapest-first triage (file type, partition table, then timeline). Rejected: opening the largest tool first, which spends the budget before any hypothesis exists. Failed path: 'the flag is hidden in the first file I open' is killed by an exhausted timebox with no ledger entry. Timebox 30 min planning drill; re-triage when 25 percent of the budget is spent with no supported claim.",
+          "likely_misconceptions": [
+            "Forensics CTFs reward running more tools rather than answering a specific question",
+            "Every challenge has a single hidden flag string with no supporting reasoning"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it04",
+          "item_index": 4,
+          "title": "The Claim–Support–Falsifier Ledger",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it02",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "Claim as one testable sentence",
+            "Supporting artifact vs falsifying artifact",
+            "Status: observed / inferred / unsupported"
+          ],
+          "target_mental_model": "Write a ledger row for any finding: claim, artifact path or offset, tool and version, the artifact that would falsify it, and whether the falsifier was checked. Artifact: the published question list of the NIST CFReDS Data Leakage Case, used as a source of claims to ledger. Chosen: a falsifier named before the search runs. Rejected: collecting supporting hits only, because confirmation search always finds something. Failed path: 'USB device seen therefore data copied' is killed by the absence of any file-access artifact for that drive. Timebox 45 min; re-triage if a row has no falsifier after 5 min.",
+          "likely_misconceptions": [
+            "A finding is the tool output itself rather than a claim about it",
+            "If I found support I do not need to name what would disprove it"
+          ],
+          "spiral_links": [
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch01",
+      "chapter_index": 1,
+      "title": "Disks as Byte Arrays: Sectors and Partitions",
+      "summary": "A disk image is a flat array of sectors, and every higher structure is an offset you can compute and verify by hand.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch01.it01",
+          "item_index": 1,
+          "title": "LBA Arithmetic and Parsing an MBR by Hand",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "Hexdump reading and struct layout (from CTF 01)",
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "LBA to byte offset",
+            "MBR partition entry fields (type, start LBA, sector count)",
+            "Little-endian multi-byte decoding"
+          ],
+          "target_mental_model": "From xxd output of sector 0, locate the four partition entries and compute each partition's start byte and size, then check against mmls. Env: Kali rolling; xxd, sleuthkit (apt; record versions). Artifact: SCHARDT.001 (NIST CFReDS Hacking Case). Chosen: manual decode first, then mmls as confirmation. Rejected: mmls alone, because it hides the arithmetic you need when tools disagree. Failed path: 'the image has one partition because the one I mounted works' is killed by a non-zero entry 2 or non-zero gap. Timebox 45 min; re-triage if computed offsets plus sizes exceed image size.",
+          "likely_misconceptions": [
+            "Partition start is a byte offset rather than a sector number",
+            "A mounted partition is the whole disk"
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it02",
+          "item_index": 2,
+          "title": "GPT, Unallocated Gaps, and the First Negative Result",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch01.it01"
+          ],
+          "concepts_introduced": [
+            "GPT header and entry array plus protective MBR",
+            "Unallocated gaps between partitions",
+            "Absence statement with search scope"
+          ],
+          "target_mental_model": "Read a GPT layout with mmls, find gaps, test a gap for non-zero content, and record 'no partition at X' as a scoped negative result. Env: Kali rolling; gdisk/sgdisk and sleuthkit (apt; record versions). Artifact: a learner-built GPT image (sgdisk on a loop device) confirmed against a public GPT image whose provenance is cited in the lab notes. Chosen: scan gap with hash of zero-block comparison. Rejected: assuming gaps are empty. Failed path: 'unallocated means empty' is killed by a non-zero block inside a gap. Timebox 50 min; re-triage if the primary and backup GPT headers disagree.",
+          "likely_misconceptions": [
+            "Unallocated space contains nothing",
+            "A protective MBR means the disk is MBR-partitioned"
+          ],
+          "spiral_links": [
+            "ch01.it01",
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch02",
+      "chapter_index": 2,
+      "title": "Filesystem Internals: Names, Metadata, and Content",
+      "summary": "A file is a metadata record pointing at data runs; names and allocation flags are separate, so deleted or missing does not mean erased.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch02.it01",
+          "item_index": 1,
+          "title": "Name → Record → Data: Directory Entry vs Metadata Record",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it01",
+            "B-tree index structure concept"
+          ],
+          "concepts_introduced": [
+            "Directory entry vs metadata record indirection",
+            "Allocated vs unallocated flag",
+            "fls / istat / icat roles"
+          ],
+          "target_mental_model": "Predict what fls, istat and icat each return for an existing file and for a deleted one, and why content can survive a missing name. Env: Kali rolling; sleuthkit (apt; record versions). Artifact: SCHARDT.001 deleted entries via fls -d. Chosen: istat on the record, then icat by record number. Rejected: reading by name, which fails once the entry is gone. Failed path: 'absent from the directory listing means the file is gone' is killed by istat showing an unallocated record with intact data runs. Timebox 60 min; re-triage if icat output hashes to a different value than expected for a known file.",
+          "likely_misconceptions": [
+            "A file is its name",
+            "Deleting a file zeroes its content"
+          ],
+          "spiral_links": [
+            "ch01.it01",
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it02",
+          "item_index": 2,
+          "title": "NTFS MFT Record Anatomy",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it01",
+            "Hexdump reading and struct layout (from CTF 01)"
+          ],
+          "concepts_introduced": [
+            "MFT record header and attribute list",
+            "Resident vs non-resident $DATA'', ''$STANDARD_INFORMATION vs $FILE_NAME",
+            "Sequence number and record reuse"
+          ],
+          "target_mental_model": "Decode one MFT record by hand from hex and name its attributes, whether its data is resident, and whether the record number has been reused. Env: Kali rolling; sleuthkit istat plus python-mft or analyzeMFT (free); MFTECmd as a labeled free alternative needing the .NET runtime. Artifact: records from the NIST CFReDS Data Leakage Case image. Chosen: hand decode of one record before any parser. Rejected: parser-only reading, because parser bugs then go unnoticed. Failed path: 'record number identifies one file forever' is killed by a sequence-number mismatch. Timebox 75 min; re-triage if the FILE signature or fixup bytes fail to validate.",
+          "likely_misconceptions": [
+            "MFT record number uniquely and permanently identifies a file",
+            "Small files always live outside the MFT"
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch02.it03",
+          "item_index": 3,
+          "title": "ext4 Inodes, Extents, and the Journal",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it01",
+            "Write-ahead logging concept"
+          ],
+          "concepts_introduced": [
+            "Inode and extent tree",
+            "jbd2 journal as write-ahead log",
+            "What deletion does to an inode"
+          ],
+          "target_mental_model": "Predict what survives deletion of a file on ext4, and where journal blocks may retain older metadata. Env: Debian stable; e2fsprogs (debugfs) and sleuthkit (apt; record versions). Artifact: learner-built ext4 image to observe deletion directly, then a retired public Linux image from the Honeynet Project archive, with fsstat output recorded. Chosen: debugfs/istat before any recovery tool. Rejected: automated undelete tools, which hide whether metadata or only carving succeeded. Failed path: 'the journal will always show the deleted file' is killed by empty jbd2 content, recorded as a scoped negative result. Timebox 75 min; re-triage if jls shows no relevant transactions.",
+          "likely_misconceptions": [
+            "The journal is a history log of user actions",
+            "Extent pointers always survive deletion"
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it04",
+          "item_index": 4,
+          "title": "Deletion, Recovery, Carving, and Slack",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it02",
+            "ch02.it03"
+          ],
+          "concepts_introduced": [
+            "Metadata-based recovery vs signature carving",
+            "Slack and overwritten clusters",
+            "Scoped absence entry"
+          ],
+          "target_mental_model": "Choose between metadata recovery and carving by what remains, and know what each cannot tell you (carved files lose name and timestamps). Env: Kali rolling; sleuthkit, foremost or photorec (apt; record versions). Artifact: deleted files in the CFReDS Data Leakage Case image. Chosen: metadata recovery first (keeps name and time). Rejected: carving first, which discards provenance. Failed path: 'recovered file proves the user had it' is killed by recovered content with no path or time. Timebox 60 min; re-triage if recovered hashes match no known file after 20 min.",
+          "likely_misconceptions": [
+            "Carving recovers names and dates",
+            "Recovery success means the user deleted the file"
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch03",
+      "chapter_index": 3,
+      "title": "Timelines: MACB and Super-Timelines",
+      "summary": "Timestamps are per-action side effects with specific rules, so a timeline is only as good as your knowledge of what each timestamp can and cannot mean.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch03.it01",
+          "item_index": 1,
+          "title": "What M, A, C, and B Actually Record",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch02.it01",
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "Modified, accessed, changed, born semantics",
+            "Copy vs move vs rename effects on timestamps",
+            "atime suppression and delayed update"
+          ],
+          "target_mental_model": "Predict the four timestamps after copy, move, rename and read on ext4 and NTFS, then verify by experiment. Env: Debian stable; ntfs-3g, e2fsprogs, sleuthkit (apt; record versions); learner-generated lab images with observed istat output. Artifact: the same behavior checked against records in the CFReDS Data Leakage Case image. Chosen: controlled experiment first. Rejected: relying on recalled tables. Failed path: 'A means the user opened it' is killed by an antivirus or indexer touching A. Timebox 70 min; re-triage if observed output contradicts your prediction twice.",
+          "likely_misconceptions": [
+            "Accessed time reliably records user opens",
+            "A copied file keeps the original's created time"
+          ],
+          "spiral_links": [
+            "ch02.it02",
+            "ch02.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it02",
+          "item_index": 2,
+          "title": "Bodyfile and mactime Timelines",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it01",
+            "ch02.it01"
+          ],
+          "concepts_introduced": [
+            "Bodyfile format",
+            "fls -m and mactime",
+            "Timezone handling in output"
+          ],
+          "target_mental_model": "Generate a filesystem timeline from an image, set the timezone flag correctly, and filter to a window. Env: Kali rolling; sleuthkit (apt; record versions). Artifact: SCHARDT.001 or the CFReDS Data Leakage Case image. Chosen: fls -m then mactime with explicit UTC. Rejected: default local zone, which shifts evidence silently. Failed path: 'the event is 8 hours off so the user lied' is killed by a zone setting mismatch. Timebox 60 min; re-triage if the first event in your window predates image creation.",
+          "likely_misconceptions": [
+            "mactime output is always UTC",
+            "A big timeline is a better timeline"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch03.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it03",
+          "item_index": 3,
+          "title": "$SI vs $FN and Timestomp Detection",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it02",
+            "ch03.it02"
+          ],
+          "concepts_introduced": [
+            "Timestamp writability by user-mode API vs kernel",
+            "SI/FN disagreement as an indicator",
+            "Zeroed sub-second precision"
+          ],
+          "target_mental_model": "Compare SI and FN times for one file, decide whether the disagreement is explained by a copy or move, or indicates tampering. Env: Debian stable; ntfs-3g, sleuthkit, Python os.utime (stdlib) for a learner-made timestomp; record versions. Artifact: learner-stomped file plus candidate records from the CFReDS Data Leakage Case image. Chosen: FN as a witness, with the copy/move explanation tested first. Rejected: treating any mismatch as proof of tampering. Failed path: 'FN earlier than SI proves timestomping' is killed by an ordinary copy. Timebox 60 min; re-triage if you cannot name a benign explanation for the mismatch before calling it hostile.",
+          "likely_misconceptions": [
+            "A mismatch between SI and FN is proof of tampering",
+            "FN can never be modified"
+          ],
+          "spiral_links": [
+            "ch02.it02",
+            "ch03.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it04",
+          "item_index": 4,
+          "title": "Super-Timelines with plaso and Pivoting",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it02",
+            "ch00.it04"
+          ],
+          "concepts_introduced": [
+            "log2timeline and psort pipeline",
+            "Parser selection and event volume",
+            "Time-window pivot filtering"
+          ],
+          "target_mental_model": "Build a plaso super-timeline, filter to an anchor window, and pivot from one event to related sources. Env: Kali rolling; plaso (apt where packaged, otherwise the free upstream container; label the source and record the version). Artifact: CFReDS Data Leakage Case image. Chosen: narrow parsers and a time anchor. Rejected: all parsers, all time, which produces unreadable output. Failed path: 'more events means more evidence' is killed by a million-row output with no supported claim. Timebox 90 min including parse runtime; re-triage if parsing exceeds the timebox, then restrict parsers.",
+          "likely_misconceptions": [
+            "The super-timeline answers the question by itself",
+            "All parsers are equally relevant to every question"
+          ],
+          "spiral_links": [
+            "ch03.it02",
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch04",
+      "chapter_index": 4,
+      "title": "Windows User-Activity Artifacts",
+      "summary": "Each Windows artifact proves a narrow thing about the shell, the device, or the process, and the discipline is naming what it does not prove.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch04.it01",
+          "item_index": 1,
+          "title": "Registry Hives as On-Disk Databases",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "Write-ahead logging concept",
+            "ch02.it02"
+          ],
+          "concepts_introduced": [
+            "Hive file locations (SYSTEM, SOFTWARE, NTUSER.DAT)",
+            "Key last-write time vs value change time",
+            "Transaction logs (.LOG1/.LOG2) and dirty hives"
+          ],
+          "target_mental_model": "Locate the hives in an image, read a key with its last-write time, and decide whether a dirty hive needs its logs replayed. Env: Kali rolling; regipy or python-registry (pip, record version) and RegRipper (free). Artifact: hives from the CFReDS Data Leakage Case image. Chosen: replay logs before reading. Rejected: reading a dirty hive raw. Failed path: 'last-write on the key is when my value changed' is killed by a sibling value changing the key's time. Timebox 60 min; re-triage if the hive reports dirty and logs are missing.",
+          "likely_misconceptions": [
+            "Key last-write time dates each individual value",
+            "The registry holds only current state"
+          ],
+          "spiral_links": [
+            "ch02.it02",
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it02",
+          "item_index": 2,
+          "title": "External Device Evidence: USBSTOR, MountedDevices, setupapi",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch04.it01",
+            "ch00.it04"
+          ],
+          "concepts_introduced": [
+            "USBSTOR device and serial records",
+            "MountedDevices drive-letter mapping",
+            "setupapi.dev.log first-connect time"
+          ],
+          "target_mental_model": "Identify device, serial and connect times, then say what this does and does not show (connection, not copying). Env: Kali rolling; regipy/RegRipper; log read with grep. Artifact: CFReDS Data Leakage Case image (removable media scenario). Chosen: three independent sources for first-connect. Rejected: a single registry timestamp. Failed path: 'USB entry means data was copied' is killed by no LNK or shellbag evidence for that drive letter. Timebox 75 min; re-triage if serials from two sources do not match.",
+          "likely_misconceptions": [
+            "A USB device entry proves a file transfer",
+            "Last-write on a device key is the last connection"
+          ],
+          "spiral_links": [
+            "ch04.it01",
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it03",
+          "item_index": 3,
+          "title": "File-Open and Folder-Browse Evidence: LNK, Jump Lists, ShellBags",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch04.it02",
+            "Hexdump reading and struct layout (from CTF 01)"
+          ],
+          "concepts_introduced": [
+            "LNK embedded target metadata",
+            "Jump Lists",
+            "ShellBags as folder-browse evidence"
+          ],
+          "target_mental_model": "For one file of interest, state which of LNK, Jump List and ShellBag exists, what each proves (Shell interaction), and what none proves (content copied). Env: Kali rolling; LeCmd/LnkParse3 (free; label the .NET or pip source) and regipy. Artifact: CFReDS Data Leakage Case image. Chosen: cross-check target path and volume serial against ch04.it02. Rejected: relying on one artifact. Failed path: 'LNK proves the user read the file' is killed by an LNK from Explorer previewing or a network share. Timebox 75 min; re-triage if the LNK volume serial matches no known device.",
+          "likely_misconceptions": [
+            "An LNK proves the content was read",
+            "ShellBags are cleared when the folder is deleted"
+          ],
+          "spiral_links": [
+            "ch04.it02",
+            "ch03.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it04",
+          "item_index": 4,
+          "title": "Execution Evidence: Prefetch, ShimCache, Amcache",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch04.it01",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "Prefetch run count and last run times",
+            "ShimCache as presence not execution",
+            "Amcache install and first-seen"
+          ],
+          "target_mental_model": "For a given executable, say which of the three shows execution, which shows only presence, and when Prefetch is expected to be absent. Env: Kali rolling; PECmd/AppCompatCacheParser (free, .NET) or python alternatives, labeled; record versions. Artifact: CFReDS Data Leakage Case image. Chosen: Prefetch as the primary witness, the others as support. Rejected: ShimCache alone for execution. Failed path: 'ShimCache entry means it ran' is killed by Prefetch with a run count of zero or none. Timebox 60 min; re-triage if Prefetch is disabled on this OS configuration.",
+          "likely_misconceptions": [
+            "ShimCache proves execution",
+            "Prefetch exists on every Windows system"
+          ],
+          "spiral_links": [
+            "ch04.it01",
+            "ch03.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch05",
+      "chapter_index": 5,
+      "title": "Exfiltration Channels on Disk",
+      "summary": "Each exfiltration channel leaves a different trace, and the strongest claim names the channel, the object, and the coverage window.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch05.it01",
+          "item_index": 1,
+          "title": "Browser Artifacts in SQLite, Including WAL and Freelist",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "Relational modelling and SQL semantics",
+            "Write-ahead logging concept",
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "History, visits and downloads tables",
+            "Browser epoch formats (WebKit vs Unix microseconds)",
+            "-wal file and freelist recovery"
+          ],
+          "target_mental_model": "Query a browser profile database in SQL, convert times correctly, and check the -wal file before declaring a row absent. Env: Kali rolling; sqlite3 CLI (apt; record version). Artifact: browser profile from the CFReDS Data Leakage Case image. Chosen: copy the db with its -wal, then query. Rejected: querying the original in place, which can modify it. Failed path: 'uploads appear in History' is killed by a visit row with no upload record; uploads are inferred from request traffic or cloud artifacts. Timebox 60 min; re-triage if row times fall outside the plausible window (wrong epoch).",
+          "likely_misconceptions": [
+            "Browser history shows uploaded files",
+            "A cleared history leaves nothing recoverable"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch04.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it02",
+          "item_index": 2,
+          "title": "Email and Cloud-Sync Client Artifacts",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch05.it01",
+            "ch04.it03"
+          ],
+          "concepts_introduced": [
+            "Mailbox store and attachment evidence",
+            "Sync-client database and queue state",
+            "Local record vs server truth"
+          ],
+          "target_mental_model": "Decide from client-side rows whether a file was queued, uploaded or only present, and name what only the server can confirm. Env: Kali rolling; readpst/libpst and sqlite3 (apt; record versions). Artifact: email and cloud-storage traces in the CFReDS Data Leakage Case image. Chosen: sync database row plus file hash. Rejected: file presence in the sync folder as proof of upload. Failed path: 'sent-items entry means delivered' is killed by a draft or outbox state with no delivery evidence. Timebox 90 min; re-triage if the queue state is ambiguous, and record it as unsupported.",
+          "likely_misconceptions": [
+            "A file in the sync folder was uploaded",
+            "A Sent Items entry proves delivery"
+          ],
+          "spiral_links": [
+            "ch05.it01",
+            "ch04.it03",
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it03",
+          "item_index": 3,
+          "title": "Event Logs and the USN Change Journal",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it02",
+            "ch03.it02"
+          ],
+          "concepts_introduced": [
+            "EVTX records and audit-dependent event IDs",
+            "USN reason flags",
+            "Journal capacity and wrap-around"
+          ],
+          "target_mental_model": "Use USN records to bracket file create, rename and delete events, and state the journal's coverage window from its first record. Env: Kali rolling; python-evtx and a USN parser (free; record versions). Artifact: CFReDS Data Leakage Case image. Chosen: USN for file-level sequence, EVTX for logon and process context only when auditing was enabled. Rejected: assuming audit events exist by default. Failed path: 'nothing in the journal means no such file operation' is killed by a first USN record dated after the event, so the journal wrapped. Timebox 75 min; re-triage if the first record postdates the window of interest.",
+          "likely_misconceptions": [
+            "Windows logs every process start by default",
+            "The USN journal is unbounded"
+          ],
+          "spiral_links": [
+            "ch02.it02",
+            "ch03.it02",
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it04",
+          "item_index": 4,
+          "title": "Anti-Forensics Residue and Coverage Windows",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch05.it03",
+            "ch04.it04",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "Log-clear markers and wiper-tool traces",
+            "What survives wiping (Prefetch, USN, registry)",
+            "Coverage window statement"
+          ],
+          "target_mental_model": "Given missing data, list which residual artifacts would still show tampering and state the window where evidence exists versus where it cannot. Env: Kali rolling; tools from ch03–ch05 (record versions). Artifact: the CFReDS Data Leakage Case image where applicable, plus a learner-built wipe lab with observed output. Chosen: residue search before concluding tampering. Rejected: inferring intent from absence. Failed path: 'logs cleared so the user hid the exfiltration' is killed by evidence that the clear was a scheduled rotation. Timebox 75 min; re-triage if no residue exists, then record the window as uncovered.",
+          "likely_misconceptions": [
+            "Cleared logs mean nothing else survives",
+            "Missing evidence is evidence of intent"
+          ],
+          "spiral_links": [
+            "ch05.it03",
+            "ch04.it04",
+            "ch03.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch06",
+      "chapter_index": 6,
+      "title": "Linux and Server-Side Evidence",
+      "summary": "On Linux and servers the evidence is logs and histories whose coverage and write rules decide what their silence means.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch06.it01",
+          "item_index": 1,
+          "title": "Login Records: auth logs, journald, wtmp/btmp",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it03",
+            "Hexdump reading and struct layout (from CTF 01)",
+            "Read-level Python (audit only; production taught in-course)"
+          ],
+          "concepts_introduced": [
+            "auth.log and journald as text vs binary logs",
+            "utmp record struct layout",
+            "Rotation and retention"
+          ],
+          "target_mental_model": "Parse a wtmp record with struct unaided, correlate a login to an auth.log line, and state the log's retention window. Env: Debian stable; python3 stdlib, last/lastb (util-linux; record version). Artifact: a retired public Linux image from the Honeynet Project archive or Ali Hadi's archived challenge set. Chosen: binary parse as the check on text logs. Rejected: trusting one log. Failed path: 'no login line means no login' is killed by rotation that removed the older file. Timebox 75 min; re-triage if wtmp size is not a multiple of the record size.",
+          "likely_misconceptions": [
+            "Linux text logs are tamper-proof",
+            "wtmp and auth.log always agree"
+          ],
+          "spiral_links": [
+            "ch02.it03",
+            "ch05.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it02",
+          "item_index": 2,
+          "title": "Shell History and Persistence Traces",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch06.it01"
+          ],
+          "concepts_introduced": [
+            "bash history written at session exit",
+            "HISTSIZE, HISTCONTROL and truncation",
+            "cron, systemd units, authorized_keys"
+          ],
+          "target_mental_model": "State what a missing history line can and cannot mean, and check persistence locations for the same time window. Env: Debian stable; coreutils (record versions). Artifact: same retired Linux image as ch06.it01. Chosen: compare history against file times and auth records. Rejected: treating history as a complete command log. Failed path: 'not in .bash_history so never run' is killed by a session that ended abnormally or by a HISTFILE override. Timebox 60 min; re-triage if the history mtime predates the window.",
+          "likely_misconceptions": [
+            "bash_history records every command",
+            "No history file means no shell access"
+          ],
+          "spiral_links": [
+            "ch06.it01",
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it03",
+          "item_index": 3,
+          "title": "Web and Server Access Logs as Exfiltration Evidence",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "HTTP request/response, headers, cookies",
+            "ch06.it01"
+          ],
+          "concepts_introduced": [
+            "Bytes-sent field as size evidence",
+            "Status 200 vs 206 and Range requests",
+            "Proxy headers and log time zone"
+          ],
+          "target_mental_model": "Estimate transferred bytes from access-log rows and separate full downloads from partial ones, noting time zone and rotation. Env: Debian stable; awk/grep (coreutils). Artifact: web-server logs from Ali Hadi's archived 'Web Server Compromised' challenge. Chosen: group by client, path and status. Rejected: counting requests rather than bytes. Failed path: '200 responses mean the full file left' is killed by 206 range rows or by Content-Length mismatches. Timebox 75 min; re-triage if the log timezone cannot be established.",
+          "likely_misconceptions": [
+            "Each request line equals one complete file transfer",
+            "Access logs record request bodies"
+          ],
+          "spiral_links": [
+            "ch06.it01",
+            "ch00.it02",
+            "ch05.it01"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch07",
+      "chapter_index": 7,
+      "title": "Memory Forensics I: Operated Memory Model and Process Lists",
+      "summary": "A memory image is a physical-RAM snapshot, and you read it by rebuilding the translations the OS used, not by treating it like a disk.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch07.it01",
+          "item_index": 1,
+          "title": "Operated Virtual Memory: Maps, Translation, and What a Dump Is",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "Basic Linux shell (pipes, grep, cd, ls)",
+            "Read-level Python (audit only; production taught in-course)"
+          ],
+          "concepts_introduced": [
+            "Virtual address space layout from /proc/PID/maps",
+            "Virtual to physical translation (page tables)",
+            "Memory image as physical-RAM copy"
+          ],
+          "target_mental_model": "Trace a live process: read its mappings, read a known string through /proc/PID/mem, and predict why the same string may appear at multiple physical offsets in a dump. Env: Debian stable; python3 stdlib (record version). Artifact: a learner-run process with observed /proc output, then the same reasoning applied to a Volatility Foundation sample image. Chosen: derive from the live trace first. Rejected: diagrams alone, because stack and paging stay unoperated. Failed path: 'a memory dump is a file-system-like listing' is killed by scattered, non-contiguous strings. Timebox 75 min; re-triage if you cannot predict the string's mapping type.",
+          "likely_misconceptions": [
+            "Virtual addresses equal physical offsets in the dump",
+            "Memory contents are ordered chronologically"
+          ],
+          "spiral_links": [
+            "ch01.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it02",
+          "item_index": 2,
+          "title": "Acquisition, Image Formats, and Volatility 3 Symbols",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it01",
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "Raw, vmem, LiME and crash-dump formats",
+            "Acquisition smear and capture-time anchor",
+            "Symbol tables (ISF) and banner matching"
+          ],
+          "target_mental_model": "Identify an image's OS and build via banner or windows.info, and state why a live capture is a smeared snapshot. Env: Kali rolling; volatility3 (pip, record version); fall back to Volatility 2.6 in a labeled Python 2.7 container if the sample's OS is unsupported in version 3. Artifact: cridex.vmem from the Volatility Foundation sample images. Chosen: info plugin first. Rejected: guessing a profile. Failed path: 'the plugin returned nothing so the process is absent' is killed by a symbol mismatch error. Timebox 60 min; re-triage if no symbol match appears after 20 min.",
+          "likely_misconceptions": [
+            "A memory capture is instantaneous and consistent",
+            "Any Volatility plugin runs on any image without symbols"
+          ],
+          "spiral_links": [
+            "ch07.it01",
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it03",
+          "item_index": 3,
+          "title": "Process Enumeration: pslist vs psscan vs pstree",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch07.it02"
+          ],
+          "concepts_introduced": [
+            "Linked-list walking vs pool scanning",
+            "Exit time and unlinked processes",
+            "Parent-child anomaly reading"
+          ],
+          "target_mental_model": "Given a pslist/psscan difference, decide between terminated and hidden using ExitTime, and read pstree for an implausible parent. Env: Kali rolling; volatility3 (record version). Artifact: cridex.vmem. Chosen: psscan against pslist, then exit-time check. Rejected: pslist only. Failed path: 'not in pslist means not running' is killed by an ExitTime on the psscan record. Timebox 60 min; re-triage if both lists agree and the process still seems suspicious (look to network and cmdline).",
+          "likely_misconceptions": [
+            "Absence from pslist proves a process was hidden",
+            "A suspicious process name proves malice"
+          ],
+          "spiral_links": [
+            "ch07.it02",
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it04",
+          "item_index": 4,
+          "title": "Network, Handles, and File Objects in Memory",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch07.it03",
+            "Network layering and DNS resolution concept"
+          ],
+          "concepts_introduced": [
+            "netscan structures and stale entries",
+            "Process handles",
+            "filescan as file-object evidence, not content"
+          ],
+          "target_mental_model": "Attribute a connection to a process and time, and say what a filescan hit does not prove (existence on disk, user access). Env: Kali rolling; volatility3 (record version). Artifact: cridex.vmem. Chosen: netscan plus owner PID plus created time. Rejected: IP address alone. Failed path: 'a connection entry means data was sent' is killed by no byte-count or content evidence in the image. Timebox 60 min; re-triage if the owner process is exited and the entry may be stale.",
+          "likely_misconceptions": [
+            "A netscan entry shows what data moved",
+            "A filescan hit means the user opened the file"
+          ],
+          "spiral_links": [
+            "ch07.it03",
+            "ch06.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch08",
+      "chapter_index": 8,
+      "title": "Memory Forensics II: Exfiltration Evidence and Triage",
+      "summary": "Memory yields command lines, injected code, and cached files, each with strict limits on attribution and completeness.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch08.it01",
+          "item_index": 1,
+          "title": "Command Lines and Console History in Memory",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch07.it04",
+            "ch06.it02"
+          ],
+          "concepts_introduced": [
+            "cmdline and console buffers",
+            "String-to-process attribution via virtual address",
+            "Residue in freed pages"
+          ],
+          "target_mental_model": "Attribute a command string to a process, or classify it as unattributed residue, and compare against shell history from disk. Env: Kali rolling; volatility3 (record version) and strings. Artifact: a MemLabs lab image (public, retired). Chosen: plugin output over raw strings. Rejected: grep of strings alone, which loses the owner. Failed path: 'string in the dump means the user typed it' is killed by a hit in unowned or freed memory. Timebox 60 min; re-triage if the offset maps to no process.",
+          "likely_misconceptions": [
+            "Every string in a dump was typed by the user",
+            "Memory has a full command history"
+          ],
+          "spiral_links": [
+            "ch07.it04",
+            "ch06.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it02",
+          "item_index": 2,
+          "title": "Injected-Code Triage with malfind",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch07.it03",
+            "ch07.it01"
+          ],
+          "concepts_introduced": [
+            "VAD protection flags (RWX private regions)",
+            "MZ-header and shellcode heuristics",
+            "False positives (JIT, .NET)"
+          ],
+          "target_mental_model": "For a malfind hit, decide from protection, content, and owner whether it is malware or a known false-positive class, then dump and hash it. Env: Kali rolling; volatility3 (record version). Artifact: Volatility Foundation sample images (Zeus/Cridex family). Chosen: dump and hash before judging. Rejected: judging by the plugin label. Failed path: 'malfind hit means malware' is killed by a browser JIT region. Timebox 75 min; re-triage if the dumped region has no recognizable structure after 20 min.",
+          "likely_misconceptions": [
+            "A malfind hit is a verdict",
+            "Malware always has an MZ header in memory"
+          ],
+          "spiral_links": [
+            "ch07.it01",
+            "ch07.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it03",
+          "item_index": 3,
+          "title": "Extracting Files and Registry from Memory; Disk Cross-Checks",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it04",
+            "ch04.it01",
+            "ch02.it04"
+          ],
+          "concepts_introduced": [
+            "dumpfiles and cached page completeness",
+            "hivelist and printkey in memory",
+            "Hash comparison against disk copy"
+          ],
+          "target_mental_model": "Dump a cached file, hash it, compare with the disk copy, and explain partial or mismatched results. Env: Kali rolling; volatility3 (record version). Artifact: a MemLabs lab image or the CFReDS-compatible sample with paired disk, as available and cited. Chosen: hash comparison before claiming possession. Rejected: trusting the dump as complete. Failed path: 'dumpfiles returned the file so it was complete' is killed by missing pages and a hash mismatch. Timebox 75 min; re-triage if zero-filled gaps exceed 10 percent.",
+          "likely_misconceptions": [
+            "dumpfiles always returns the entire file",
+            "Registry data in memory equals the on-disk hive"
+          ],
+          "spiral_links": [
+            "ch04.it01",
+            "ch02.it04",
+            "ch07.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it04",
+          "item_index": 4,
+          "title": "Memory Timelines and Their Limits",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch08.it01",
+            "ch08.it03",
+            "ch03.it04"
+          ],
+          "concepts_introduced": [
+            "Memory-derived time anchors",
+            "Capture time as the upper bound",
+            "Coverage limits of a snapshot"
+          ],
+          "target_mental_model": "Build a short memory timeline from process creation, connection and string times, and state what the snapshot cannot say about earlier activity. Env: Kali rolling; volatility3 timeliner (record version). Artifact: cridex.vmem. Chosen: anchor on capture time. Rejected: treating memory as a history. Failed path: 'nothing in memory means it never happened' is killed by the snapshot covering only live state. Timebox 60 min; re-triage if the capture time cannot be established.",
+          "likely_misconceptions": [
+            "Memory covers the whole session history",
+            "Memory times are as reliable as filesystem times"
+          ],
+          "spiral_links": [
+            "ch03.it04",
+            "ch07.it02",
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch09",
+      "chapter_index": 9,
+      "title": "Defensible Reporting and Unaided Capstones",
+      "summary": "Corroborate independently, state coverage and negative results, and produce a cited timeline with an explicit cannot-support section without help.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch09.it01",
+          "item_index": 1,
+          "title": "Independence and Corroboration of Evidence",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch00.it04",
+            "ch04.it03",
+            "ch05.it02"
+          ],
+          "concepts_introduced": [
+            "Independent vs derived artifacts",
+            "Corroboration vs duplication",
+            "Contradiction resolution via skew"
+          ],
+          "target_mental_model": "Group artifacts by their causal source, count independent corroborations, and resolve a contradiction using a measured clock skew. Env: Kali rolling; prior tools (record versions). Artifact: ledgered findings from the CFReDS Data Leakage Case. Chosen: group by causal event. Rejected: counting artifacts, since LNK and Jump List entries may come from one Explorer action. Failed path: 'three artifacts agree so it is certain' is killed by a shared single source. Timebox 60 min; re-triage if no two artifacts are causally independent.",
+          "likely_misconceptions": [
+            "More artifacts always means stronger evidence",
+            "A contradiction means one source is wrong"
+          ],
+          "spiral_links": [
+            "ch00.it04",
+            "ch04.it03",
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch09.it02",
+          "item_index": 2,
+          "title": "Negative Evidence and Coverage Statements",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch05.it04",
+            "ch02.it04",
+            "ch08.it04"
+          ],
+          "concepts_introduced": [
+            "Absence taxonomy: not present, not recorded, overwritten, not collected, not parsed",
+            "Coverage window statement",
+            "Scoped 'nothing found' entry"
+          ],
+          "target_mental_model": "Write an absence result that names where, how, and over what window you looked, and classify its cause. Env: Kali rolling; prior tools (record versions). Artifact: absences found in the CFReDS Data Leakage Case image and the cridex.vmem sample. Chosen: explicit absence taxonomy. Rejected: the bare phrase 'nothing found'. Failed path: 'nothing in the journal, so it did not happen' is killed by a journal coverage start after the event. Timebox 45 min; re-triage if an absence cannot be classified.",
+          "likely_misconceptions": [
+            "Absence of evidence is evidence of absence",
+            "A negative result needs no scope"
+          ],
+          "spiral_links": [
+            "ch02.it04",
+            "ch05.it04",
+            "ch08.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch09.it03",
+          "item_index": 3,
+          "title": "Writing the Cited Timeline with a Cannot-Support Section",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch09.it01",
+            "ch09.it02"
+          ],
+          "concepts_introduced": [
+            "Citation format (image hash, path or inode, tool and version, command)",
+            "UTC-normalised timeline table",
+            "Cannot-support section"
+          ],
+          "target_mental_model": "Produce a timeline whose every row is reproducible from its citation and whose last section lists conclusions the evidence cannot support. Env: Kali rolling; prior tools (record versions). Artifact: ledger entries from the CFReDS Data Leakage Case. Chosen: reproducible citations. Rejected: narrative prose without row-level sources. Failed path: 'the story is coherent so it is right' is killed by an uncited row that fails reproduction. Timebox 90 min; re-triage if more than 20 percent of rows lack a falsifier.",
+          "likely_misconceptions": [
+            "A coherent narrative is a defensible report",
+            "Conclusions the evidence cannot support need not be listed"
+          ],
+          "spiral_links": [
+            "ch00.it04",
+            "ch09.it02",
+            "ch03.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch09.it04",
+          "item_index": 4,
+          "title": "Unaided Capstone I: Disk-Only Exfiltration Question",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch09.it03",
+            "ch05.it04",
+            "ch04.it04"
+          ],
+          "concepts_introduced": [
+            "Full-case triage under a timebox",
+            "Unassisted ledger production"
+          ],
+          "target_mental_model": "With no walkthrough, answer what was exfiltrated and when, by what channel, from a disk image, and list what the evidence cannot support. Env: Kali rolling; learner-chosen tools with versions recorded. Artifact: the NIST CFReDS Data Leakage Case (PC image), a retired public case. Chosen: cheapest-first triage then ledger. Rejected: running every parser. Failed path: the learner's own first hypothesis is tested against its falsifier and recorded if killed. Timebox 3 hours; re-triage at 45 minutes if no supported claim exists.",
+          "likely_misconceptions": [
+            "Capstone success means matching a published answer rather than defending each claim",
+            "Every question in the case must be answered"
+          ],
+          "spiral_links": [
+            "ch00.it03",
+            "ch03.it04",
+            "ch05.it02",
+            "ch09.it02"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch09.it05",
+          "item_index": 5,
+          "title": "Unaided Capstone II: Disk, Memory, and Network Corroboration",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch09.it04",
+            "ch08.it04",
+            "ch06.it03"
+          ],
+          "concepts_introduced": [
+            "Cross-source correlation across disk, memory, and network",
+            "Skew reconciliation between sources"
+          ],
+          "target_mental_model": "Produce a corroborated, cited timeline across disk, memory and network captures, resolve at least one cross-source time discrepancy, and state coverage limits per source. Env: Kali rolling; learner-chosen tools with versions recorded. Artifact: the DFIR Madness 'Stolen Szechuan Sauce' public case (retired, publicly archived). Chosen: anchor on memory capture time, then align the other sources. Rejected: trusting any single source's clock. Failed path: a recorded hypothesis killed by contradicting evidence from a second source. Timebox 4 hours; re-triage at 60 minutes if the sources lack a common anchor.",
+          "likely_misconceptions": [
+            "Sources recorded at different times can be merged without skew correction",
+            "Network captures show what happened on the host"
+          ],
+          "spiral_links": [
+            "ch09.it01",
+            "ch08.it04",
+            "ch00.it02",
+            "ch06.it03"
+          ],
+          "estimated_wm_chunks": 4
+        }
+      ]
+    }
+  ]
+}

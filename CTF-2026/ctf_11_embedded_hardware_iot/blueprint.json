@@ -1,0 +1,872 @@
+{
+  "schema_version": 2,
+  "topic": "CTF 11 — Embedded, Hardware & IoT",
+  "expertise_level": "novice",
+  "learning_goal": "Given a firmware blob or a physical device description, identify the architecture and boot chain, extract the filesystem, find the exploitable surface, and choose between static analysis, emulation, or hardware access with a stated reason — unaided.",
+  "learner_baseline_summary": "Target Expertise Level: novice\nGeneral Background: Computer Science student and software engineer (2-5 years hands-on: async HTTP services, relational schema design and SQL, containerisation/deployment). Broad conceptual map — distributed systems, storage-engine internals, network layering — plus reading-level literacy in economics, accounting, political science, and history. Procedural layer is thin: I can follow and audit expert reasoning, but I cannot write code, derive formulas, or carry a formal proof unaided, because school mathematics and science were studied passively rather than from my own initiative. Treat me as a well-read novice rebuilding production ability from worked examples; do not mistake fluency for mastery. For adversarial security specifically: I have no competitive-CTF history, no debugger or disassembler fluency, and no operated memory model — I can name paging and stack frames but have never traced a return address, found an offset, or written shellcode.\nTopic-Specific Background: Assumes CTF 08 (RE workflow). No firmware, MCU, UART/JTAG, or ARM/MIPS exposure.\nPreferred Notation: No single preference — choose what the content demands: Python for runnable systems examples, shell transcripts for tooling, pseudocode for algorithms, LaTeX ($...$ / $$...$$) for derivations, SQL for data models. For security units prefer exact commands with observed output over prose.\nKnown Foundations: Systems vocabulary: CAP, consistency models, quorums, leader election, replication, Storage engine internals: B-tree vs LSM, write-ahead logging, query planning, Async failure handling: backpressure, idempotency, retries, queues, Network layering: packets vs streams, DNS resolution, TLS as identity + confidentiality, Algorithmic complexity intuition; divide-and-conquer; recognising dynamic programming, Relational modelling and SQL semantics: joins, indexes, normalisation, migrations, Containerisation and deployment: images, logs, stack-trace triage, HTTP request/response, cookies, headers, status codes; CRUD app authoring, Reading-level literacy in economics, accounting, political science, and history\nDo NOT Assume (teach from scratch if needed): Syntax-level code recall — I audit code but cannot write it unaided; make me produce it, never assume it, Manual derivation of formulas, Algebraic manipulation beyond rearranging a single equation, Calculus as an active tool (limits, derivatives, integrals), Probability and statistics formalism (distributions, estimators, hypothesis tests), Formal proof technique and abstraction hierarchies, Tutorial-style step-following that never requires unaided production, The OS process and memory model as an OPERATED model: stack frames, return addresses, calling conventions, syscalls as executable objects. I can name them; I have never traced or manipulated them. Re-derive from a concrete binary trace before relying on any of it., Assembly or instruction-set fluency of any kind, C-level pointer debugging (gdb, core dumps, `valgrind`), Filesystem, disk-image, or memory-image internals, Command-line forensics/RE tool fluency (Volatility, tshark, Ghidra, pwndbg), Offensive-web methodology (I have built apps, never exploited them), Firmware, MCU, UART/JTAG, or ARM/MIPS exposure, Any competitive-CTF mechanics: jeopardy scoring, flag format, triage, timeboxing, Review by re-reading. A prerequisite is 'refreshed' only when I have re-derived it from a concrete artifact and passed an unassisted production check. Passive re-reading of something I can already follow produces recall fluency, not storage strength.\nDomain [Embedded Firmware | novice]: known=none specified (No firmware, MCU, UART/JTAG, or ARM/MIPS exposure. Every hardware step needs a free path.)",
+  "assumed_prerequisites": [
+    "CTF 08 RE workflow: static vs dynamic analysis triage framing, basic disassembler usage (objdump/Ghidra) on x86 ELF binaries",
+    "ELF header literacy and basic use of `file`/`strings` on standard executables",
+    "Systems vocabulary: CAP theorem, consistency models, quorums, leader election, replication",
+    "Storage engine internals: B-tree vs LSM, write-ahead logging, query planning",
+    "Async failure handling: backpressure, idempotency, retries, queues",
+    "Network layering: packets vs streams, DNS resolution, TLS as identity + confidentiality",
+    "Relational modelling and SQL semantics: joins, indexes, normalisation, migrations",
+    "Containerisation and deployment: images, logs, stack-trace triage",
+    "General algorithmic complexity intuition; divide-and-conquer; recognising dynamic programming"
+  ],
+  "pretraining_gaps": [
+    "Operated OS process/memory model: stack frames, return addresses, and calling conventions as traceable, manipulable objects rather than named concepts",
+    "Recognition-level disassembly reading (control-flow instructions, call/return patterns) independent of writing assembly",
+    "Raw binary blob literacy: magic bytes, endianness, hex/binary/decimal conversion outside the familiar ELF-container case",
+    "Command-line triage tool orientation (`file`, `strings`, `binwalk` signature scanning) on unlabeled, non-ELF blobs"
+  ],
+  "chapters": [
+    {
+      "id": "ch00",
+      "chapter_index": 0,
+      "title": "Pretraining — The Operated Binary & Memory Model",
+      "summary": "Refresh the operated binary/memory model and raw-blob literacy you can name but have never traced, so ARM/MIPS and firmware work later has a grounded base to extend.",
+      "is_pretraining": true,
+      "items": [
+        {
+          "id": "ch00.it01",
+          "item_index": 1,
+          "title": "The Operated Call Stack",
+          "knowledge_type": "procedural",
+          "prerequisites": [],
+          "concepts_introduced": [
+            "Stack frame",
+            "Return address",
+            "Calling convention"
+          ],
+          "target_mental_model": "Given a breakpoint inside a nested function call on a traced x86-64 binary, predict the stack layout and locate the return address by a concrete offset from the stack pointer, rather than citing the concept abstractly.",
+          "likely_misconceptions": [
+            "Local variables and the return address occupy unrelated memory regions, so overwriting one can't reach the other",
+            "Arguments and return addresses are always pushed onto the stack regardless of calling convention"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch00.it02",
+          "item_index": 2,
+          "title": "Reading Disassembly Without Writing It",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "Instruction categories (mov/cmp/call/ret/jcc)",
+            "Control-flow vs data-movement instructions",
+            "Recognition-level disassembly reading"
+          ],
+          "target_mental_model": "Given a short x86 disassembly excerpt from the same traced binary, point to the call/ret pair and name the one instruction that would corrupt the return address, without being able to author equivalent assembly.",
+          "likely_misconceptions": [
+            "Disassembly listings execute strictly top-to-bottom like source code, with no branching"
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it03",
+          "item_index": 3,
+          "title": "Binary Blob Literacy — Hex, Endianness, Magic Bytes",
+          "knowledge_type": "mixed",
+          "prerequisites": [],
+          "concepts_introduced": [
+            "Magic bytes / file signatures",
+            "Endianness (big vs little)",
+            "Hex/binary/decimal conversion"
+          ],
+          "target_mental_model": "Given a raw hex dump with no filename or extension, name the likely container format from its header bytes and correctly reorder a little-endian multi-byte field by hand.",
+          "likely_misconceptions": [
+            "Endianness only matters for network protocol bytes, not for files sitting on disk"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it04",
+          "item_index": 4,
+          "title": "Orienting Tools on Unknown Blobs",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "Signature-based identification",
+            "Entropy as a randomness signal",
+            "Tool-triage ordering (`file` → `strings` → `binwalk -B`)"
+          ],
+          "target_mental_model": "Given a blob that `file` reports as 'data' with no recognizable type, name the next three commands to run and what each would rule in or out before concluding anything about the blob.",
+          "likely_misconceptions": [
+            "If `file` can't identify a blob, the blob must be corrupted"
+          ],
+          "spiral_links": [
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch01",
+      "chapter_index": 1,
+      "title": "Embedded Systems Orientation & Threat Model",
+      "summary": "Reframe 'computer' away from server/container assumptions to embedded reality: what a device's main chip actually is and where an attacker can touch it.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch01.it01",
+          "item_index": 1,
+          "title": "MCU vs CPU vs SoC",
+          "knowledge_type": "conceptual",
+          "prerequisites": [],
+          "concepts_introduced": [
+            "Microcontroller (MCU) vs general-purpose CPU",
+            "System-on-Chip (SoC)",
+            "Memory-mapped I/O vs syscall-mediated I/O"
+          ],
+          "target_mental_model": "Given a device teardown photo and its main-chip part number, classify it as MCU-class (likely bare-metal, no filesystem) or SoC-class (likely Linux, has a filesystem) and state what follows for the rest of the pipeline.",
+          "likely_misconceptions": [
+            "A 'computer inside a device' always runs a Linux kernel like a server, so there's always a filesystem to extract"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it02",
+          "item_index": 2,
+          "title": "The Embedded Attack Surface Map",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it01"
+          ],
+          "concepts_introduced": [
+            "Attack surface categories (physical / network / update-channel)",
+            "Access-cost ranking"
+          ],
+          "target_mental_model": "Given a device description, enumerate candidate attack surfaces and rank them by access cost (no-tool vs UART vs JTAG vs desolder-flash) before choosing where to start.",
+          "likely_misconceptions": [
+            "The firmware blob is the only attack surface; physical pins don't count in a 'software' challenge"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch01.it03",
+          "item_index": 3,
+          "title": "Firmware vs Software — What a Blob Actually Contains",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it01"
+          ],
+          "concepts_introduced": [
+            "Firmware image as a coarse multi-partition bundle",
+            "Partition concept (bootloader+kernel+rootfs+config)",
+            "'Blob' as a container-of-containers"
+          ],
+          "target_mental_model": "Given a vendor firmware download, predict it is a concatenation of several independent images glued together, not a single statically linked executable like a container image.",
+          "likely_misconceptions": [
+            "A firmware .bin file is analogous to one compiled program, the way a container image holds one app"
+          ],
+          "spiral_links": [
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch02",
+      "chapter_index": 2,
+      "title": "Architecture Identification",
+      "summary": "Before any tool can be trusted, pin down which instruction-set architecture you're holding and why that choice gates everything downstream.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch02.it01",
+          "item_index": 1,
+          "title": "Why Architecture Comes First",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it03",
+            "ch00.it04"
+          ],
+          "concepts_introduced": [
+            "Architecture-dependent toolchain selection",
+            "Autodetection failure modes on headerless blobs"
+          ],
+          "target_mental_model": "Given a raw blob with no ELF header, explain why disassembler/emulator autodetection commonly misfires and why opcode-frequency and entropy heuristics must substitute for header-based ID.",
+          "likely_misconceptions": [
+            "Disassemblers always autodetect architecture correctly, so manual ID can be skipped"
+          ],
+          "spiral_links": [
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch02.it02",
+          "item_index": 2,
+          "title": "ARM Signature Recognition at the Recognition Level",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it02",
+            "ch02.it01"
+          ],
+          "concepts_introduced": [
+            "ARM calling convention basics (LR register, BL/BX)",
+            "Thumb vs ARM instruction mode (name-level)"
+          ],
+          "target_mental_model": "Using the free Azeria Labs ARM lab VM, given an ARM disassembly snippet, identify the function prologue/epilogue and state that the return address lives in LR first, not on the stack as in x86.",
+          "likely_misconceptions": [
+            "ARM pushes a return address onto the stack exactly the way x86's `call` does"
+          ],
+          "spiral_links": [
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it03",
+          "item_index": 3,
+          "title": "MIPS Signature Recognition + the Byte-Order Trap",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it03",
+            "ch02.it02"
+          ],
+          "concepts_introduced": [
+            "MIPS register convention ($ra, $sp)",
+            "MIPS endianness variants (mips vs mipsel)"
+          ],
+          "target_mental_model": "Given `file`/binwalk output on a real MIPS router binary (e.g. from the publicly archived Damn Vulnerable Router Firmware project), choose the correct mips vs mipsel flag for objdump/QEMU and predict garbage disassembly as the symptom of choosing wrong.",
+          "likely_misconceptions": [
+            "All MIPS-based routers share one endianness, so a hardcoded machine type is safe"
+          ],
+          "spiral_links": [
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it04",
+          "item_index": 4,
+          "title": "Architecture ID Procedure, End-to-End",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it01",
+            "ch02.it02",
+            "ch02.it03"
+          ],
+          "concepts_introduced": [
+            "Chained ID procedure (binwalk entropy scan → `file` → opcode-frequency heuristic)",
+            "Entropy-ambiguity interpretation (compression vs encryption)"
+          ],
+          "target_mental_model": "Given an entropy graph from binwalk run on a real retired firmware image, decide whether the high-entropy region is compressed or encrypted and choose the next action with a stated timebox and a stop-and-retriage condition.",
+          "likely_misconceptions": [
+            "High entropy always means encryption, never compression"
+          ],
+          "spiral_links": [
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch03",
+      "chapter_index": 3,
+      "title": "Firmware Acquisition & Filesystem Extraction",
+      "summary": "Turn one concatenated firmware blob into a mounted, readable root filesystem — and recognize when the standard tool chain lies to you.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch03.it01",
+          "item_index": 1,
+          "title": "Where Firmware Comes From",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Acquisition channels (vendor portal vs flash dump vs update-traffic capture)",
+            "Cost-ranked acquisition triage"
+          ],
+          "target_mental_model": "Given a device plus a CTF prompt, choose the lowest-cost firmware acquisition path (public vendor download first) and justify why that beats desoldering the flash chip.",
+          "likely_misconceptions": [
+            "You always need to desolder the flash chip to get the firmware"
+          ],
+          "spiral_links": [
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch03.it02",
+          "item_index": 2,
+          "title": "Carving Partitions from a Concatenated Blob",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it04",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "Signature-based carving",
+            "Offset arithmetic",
+            "Partition boundary identification"
+          ],
+          "target_mental_model": "Given binwalk's offset table on a real public router/OpenWrt-style image, manually carve a named partition with `dd` using the reported offsets and verify the result with `file`.",
+          "likely_misconceptions": [
+            "binwalk's `--extract` always fully and correctly unpacks everything automatically"
+          ],
+          "spiral_links": [
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it03",
+          "item_index": 3,
+          "title": "SquashFS / JFFS2 / CramFS — Reading an Embedded Filesystem",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch03.it02"
+          ],
+          "concepts_introduced": [
+            "SquashFS layout",
+            "JFFS2/flash-oriented filesystem constraints",
+            "Read-only root + compression-in-place vs familiar ext4/relational storage"
+          ],
+          "target_mental_model": "Given an unpack failure caused by a variant mismatch (e.g. LZMA vs XZ compression inside SquashFS), explain the cause by analogy to storage-engine internals already known, and pick the matching unsquashfs variant.",
+          "likely_misconceptions": [
+            "These are just zip files with a different name, so any unzip tool should work"
+          ],
+          "spiral_links": [
+            "ch03.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it04",
+          "item_index": 4,
+          "title": "Full Extraction Procedure on a Real Image, Failure Included",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it02",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "End-to-end binwalk -e extraction procedure",
+            "Magic-byte patch workaround for nonstandard headers"
+          ],
+          "target_mental_model": "Given a real retired-challenge firmware image whose vendor-customized SquashFS magic bytes break stock binwalk signatures, distinguish 'corrupted blob' from 'valid but nonstandard format' and apply a magic-byte patch to extract it.",
+          "likely_misconceptions": [
+            "An extraction failure means the image is corrupted or not really firmware"
+          ],
+          "spiral_links": [
+            "ch02.it04"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch04",
+      "chapter_index": 4,
+      "title": "Boot Chain Analysis",
+      "summary": "Trace the handoff from power-on to a running kernel so you know which stage to interrupt, and when that door is deliberately locked.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch04.it01",
+          "item_index": 1,
+          "title": "The Boot Chain as a Trust/Control Handoff",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it03"
+          ],
+          "concepts_introduced": [
+            "Boot stage handoff (ROM → SPL → U-Boot → kernel → init)",
+            "U-Boot's role as second-stage bootloader",
+            "Trust/control chain framing"
+          ],
+          "target_mental_model": "Given an excerpt of a real boot log, label which boot stage produced each line and state what control each stage hands to the next.",
+          "likely_misconceptions": [
+            "The kernel is the first thing that runs at power-on"
+          ],
+          "spiral_links": [
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it02",
+          "item_index": 2,
+          "title": "Reading a U-Boot Console Log",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it01",
+            "ch00.it04"
+          ],
+          "concepts_introduced": [
+            "U-Boot console syntax",
+            "Autoboot countdown",
+            "Environment variables (bootargs/bootcmd)"
+          ],
+          "target_mental_model": "Given a captured boot log from a QEMU-emulated ARM board (vexpress/versatilepb + Buildroot, free path) showing a visible countdown, identify the keystroke-interrupt window and name the environment variables that control what boots next.",
+          "likely_misconceptions": [
+            "The UART console is read-only telemetry, not an interactive shell"
+          ],
+          "spiral_links": [
+            "ch04.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it03",
+          "item_index": 3,
+          "title": "Interrupting Boot to Gain a Root Shell",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it02"
+          ],
+          "concepts_introduced": [
+            "Boot-interrupt procedure",
+            "bootargs manipulation (init=/bin/sh) to bypass login"
+          ],
+          "target_mental_model": "On the free QEMU+Buildroot path (real-hardware equivalent: UART TTL adapter + physical interrupt, labeled separately), construct the setenv/boot sequence from a U-Boot prompt to reach a root shell, and state why wrong syntax stalls rather than helps.",
+          "likely_misconceptions": [
+            "Interrupting the bootloader alone, with any keystroke, is sufficient to get a shell"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it04",
+          "item_index": 4,
+          "title": "When the Boot Chain Fights Back — Secure Boot & Locked Consoles",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch04.it03"
+          ],
+          "concepts_introduced": [
+            "Secure boot signature verification",
+            "Console lockout as a defensive measure",
+            "Stop-and-retriage condition"
+          ],
+          "target_mental_model": "Given symptoms such as no console response or a 'verified boot' log line on a real modern router, decide to abandon the UART-interrupt path and redirect effort to static analysis of the acquired blob.",
+          "likely_misconceptions": [
+            "Secure boot only protects the kernel image, not the bootloader's own console access"
+          ],
+          "spiral_links": [
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch05",
+      "chapter_index": 5,
+      "title": "UART & JTAG Hardware Access",
+      "summary": "Reach a device's physical debug interfaces without owning hardware, and know when touching hardware isn't worth the risk.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch05.it01",
+          "item_index": 1,
+          "title": "Finding UART Without Hardware",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "UART pin roles (TX/RX/GND/VCC)",
+            "Voltage-level hazard (3.3V vs 5V)",
+            "Continuity-testing method"
+          ],
+          "target_mental_model": "Free path: given an archived, publicly documented teardown photo (e.g. Exploitee.rs-style device wiki pinout), identify the 4-pin UART header and correct voltage level. Real path (labeled): confirm the same pins with a multimeter continuity test, knowing 5V on a 3.3V header can damage the board.",
+          "likely_misconceptions": [
+            "All embedded UART runs at classic RS-232 levels (5V/12V), so any adapter works"
+          ],
+          "spiral_links": [
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it02",
+          "item_index": 2,
+          "title": "Baud Rate & Framing — Getting Readable Text",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it01"
+          ],
+          "concepts_introduced": [
+            "Baud rate",
+            "Garbage-output-as-mismatch heuristic",
+            "Common baud-rate ladder (9600/38400/57600/115200)"
+          ],
+          "target_mental_model": "Given a garbled vs. clean transcript pair from a real published UART writeup, recognize garbling as a baud-rate symptom rather than a wiring fault, and name the next rate to try.",
+          "likely_misconceptions": [
+            "Garbled UART output means the wiring or the device itself is broken"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it03",
+          "item_index": 3,
+          "title": "JTAG/SWD Without a Board — the Renode Emulation Path",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it01",
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "JTAG/SWD debug access",
+            "OpenOCD's role as the real-hardware bridge",
+            "GDB-stub attach for register/memory read-write"
+          ],
+          "target_mental_model": "Free path: attach GDB to a Renode-emulated Cortex-M target (no board required), set a breakpoint and read a register. Real path (labeled): OpenOCD + ST-Link + physical board. Predict that this grants control UART alone never could, by reusing the operated-stack mental model from ch00 on an ARM target.",
+          "likely_misconceptions": [
+            "JTAG is just another serial console, functionally the same as UART"
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it04",
+          "item_index": 4,
+          "title": "Hardware-Access Decision Procedure",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch05.it02",
+            "ch05.it03",
+            "ch04.it04"
+          ],
+          "concepts_introduced": [
+            "Cost/risk/timebox decision framework",
+            "Bricking risk as a stop condition"
+          ],
+          "target_mental_model": "Given a device plus a time budget, state which access method (UART, JTAG, or stay blob-only) is chosen and name the one piece of evidence that ruled out the alternatives.",
+          "likely_misconceptions": [
+            "More invasive access (JTAG) is always strictly better than less invasive access or staying blob-only"
+          ],
+          "spiral_links": [
+            "ch04.it04"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch06",
+      "chapter_index": 6,
+      "title": "Emulation Strategies",
+      "summary": "Decide when a static blob must be run to reveal its real behavior, and run it cheaply before reaching for real silicon.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch06.it01",
+          "item_index": 1,
+          "title": "Why Emulate At All",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch02.it04",
+            "ch03.it04"
+          ],
+          "concepts_introduced": [
+            "Runtime-dependent behavior",
+            "Hardware/NVRAM stub problem"
+          ],
+          "target_mental_model": "Given a real router binary that calls nvram_get(), predict it will crash or hang under naive static reasoning or bare user-mode emulation, motivating why dynamic confirmation is sometimes unavoidable.",
+          "likely_misconceptions": [
+            "Static analysis alone is always sufficient once you have the binary"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch06.it02",
+          "item_index": 2,
+          "title": "User-Mode Emulation with QEMU",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch06.it01",
+            "ch02.it03"
+          ],
+          "concepts_introduced": [
+            "qemu-user mode",
+            "chroot-based execution of an extracted rootfs binary",
+            "Library/interpreter path matching"
+          ],
+          "target_mental_model": "Given a MIPS binary from the extracted rootfs run under qemu-user + chroot on a Debian base, predict which features will work (CPU/syscalls) and attribute missing hardware-dependent features to the emulation gap, not a QEMU bug.",
+          "likely_misconceptions": [
+            "qemu-user mode fully emulates the device, including its network stack and NVRAM state"
+          ],
+          "spiral_links": [
+            "ch02.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it03",
+          "item_index": 3,
+          "title": "System-Mode Emulation & NVRAM Faking with Firmadyne",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch06.it02",
+            "ch04.it01"
+          ],
+          "concepts_introduced": [
+            "qemu-system-mode full-image boot",
+            "NVRAM shim/fake library technique",
+            "Emulated network bring-up"
+          ],
+          "target_mental_model": "Given the publicly documented firmadyne pipeline applied to a real extracted image, explain why a generic MIPS/ARM machine type plus an NVRAM shim suffices even though it isn't the real router's exact SoC.",
+          "likely_misconceptions": [
+            "System-mode emulation requires modeling the exact physical SoC's silicon to work at all"
+          ],
+          "spiral_links": [
+            "ch04.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it04",
+          "item_index": 4,
+          "title": "Static vs Emulation vs Hardware — The Decision, Stated",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch06.it03",
+            "ch05.it04",
+            "ch03.it04"
+          ],
+          "concepts_introduced": [
+            "Three-way triage framework (static/emulate/hardware)",
+            "Stated-reason decision production"
+          ],
+          "target_mental_model": "Given a real retired firmware target, walk architecture-known/filesystem-clean/runtime-state-needed/hardware-availability questions and produce a one-paragraph decision with a stated reason, matching the course's terminal goal format.",
+          "likely_misconceptions": [
+            "One route (e.g. 'always emulate') is the generally best choice regardless of the target's specific constraints"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch07",
+      "chapter_index": 7,
+      "title": "Finding the Exploitable Surface",
+      "summary": "Convert a booted or statically-read rootfs into a ranked list of concrete, time-boxed exploit candidates.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch07.it01",
+          "item_index": 1,
+          "title": "Enumerating Network-Facing Services in an Extracted Rootfs",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it04"
+          ],
+          "concepts_introduced": [
+            "Init-script reading (/etc/init.d, rcS)",
+            "Service enumeration",
+            "BusyBox applet model (httpd/telnetd as applets)"
+          ],
+          "target_mental_model": "Given init scripts from a real extracted rootfs (e.g. DVRF-style), list which network services will listen and on what port without ever booting or emulating the image.",
+          "likely_misconceptions": [
+            "Live enumeration (ps/netstat on a running system) is the only way to find which services run"
+          ],
+          "spiral_links": [
+            "ch03.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it02",
+          "item_index": 2,
+          "title": "Cross-Architecture Vulnerability Discovery — the Operated Stack on MIPS",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it01",
+            "ch02.it03",
+            "ch06.it02"
+          ],
+          "concepts_introduced": [
+            "gdb-multiarch usage",
+            "Cross-architecture breakpointing",
+            "Offset-to-return-address on MIPS ($ra vs stack-spilled copy)"
+          ],
+          "target_mental_model": "Given a crash in a real MIPS binary (DVRF) under qemu-user + gdb-multiarch, determine whether $ra or a stack-spilled copy was corrupted and compute the correct offset, reusing the ch00 operated-stack trace skill on a new architecture.",
+          "likely_misconceptions": [
+            "The x86 technique of finding the saved-return-address offset on the stack transfers unchanged to MIPS"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch07.it03",
+          "item_index": 3,
+          "title": "Known-CVE Pattern Matching on Router Services",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch07.it01",
+            "ch07.it02"
+          ],
+          "concepts_introduced": [
+            "Command-injection pattern recognition (unsanitized system()/popen() call sites)",
+            "Version-drift confirmation before claiming a bug"
+          ],
+          "target_mental_model": "Given a web-management binary and a named, retired, well-documented vulnerability class (e.g. the Mirai-era Netgear/D-Link unauthenticated command-injection family), locate the specific unsanitized call site and confirm the firmware version actually contains it before concluding the bug applies.",
+          "likely_misconceptions": [
+            "Finding a CVE number that matches the device model means the vulnerability is confirmed present"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it04",
+          "item_index": 4,
+          "title": "Surface Triage Under a Timebox",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch07.it03"
+          ],
+          "concepts_introduced": [
+            "Ranked exploitability hypothesis list",
+            "Explicit rejection-with-reasoning"
+          ],
+          "target_mental_model": "Given a service list with ports on a freshly extracted real rootfs, produce a ranked list of candidate surfaces within a stated time budget, explicitly rejecting at least one tempting-but-low-yield target with a reason.",
+          "likely_misconceptions": [
+            "The service on the lowest/most familiar port (e.g. telnet/23) is always the highest-value target"
+          ],
+          "spiral_links": [
+            "ch06.it04"
+          ],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    },
+    {
+      "id": "ch08",
+      "chapter_index": 8,
+      "title": "Capstone — Full Pipeline Decision Synthesis",
+      "summary": "Run the entire identify→extract→decide→exploit pipeline unaided on a device you've never seen, revising earlier calls as new evidence arrives.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch08.it01",
+          "item_index": 1,
+          "title": "End-to-End Walkthrough, Part 1 — ID to Extraction",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it04",
+            "ch03.it04"
+          ],
+          "concepts_introduced": [
+            "Pipeline reproduction under a timebox",
+            "Generalization to a novel real target"
+          ],
+          "target_mental_model": "Reproduce the architecture-ID-to-filesystem-extraction pipeline unaided on one real, previously unseen retired firmware image within a stated timebox.",
+          "likely_misconceptions": [
+            "Once extraction succeeds, the hard part of the challenge is over"
+          ],
+          "spiral_links": [
+            "ch02.it04",
+            "ch03.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it02",
+          "item_index": 2,
+          "title": "End-to-End Walkthrough, Part 2 — Boot/Hardware Decision",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch08.it01",
+            "ch05.it04"
+          ],
+          "concepts_introduced": [
+            "Mid-pipeline decision revision",
+            "Evidence-triggered re-planning"
+          ],
+          "target_mental_model": "Given mid-pipeline evidence on the same target (e.g. a locked console discovered during extraction, or a trivially emulatable rootfs), revise an earlier static/hardware decision and justify the change in one stated reason.",
+          "likely_misconceptions": [
+            "The static/emulation/hardware decision is made once at the start and never revisited"
+          ],
+          "spiral_links": [
+            "ch04.it04",
+            "ch05.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it03",
+          "item_index": 3,
+          "title": "End-to-End Walkthrough, Part 3 — Emulate and Find the Surface",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch08.it02",
+            "ch06.it04",
+            "ch07.it04"
+          ],
+          "concepts_introduced": [
+            "Scope-of-validity for a successful emulation",
+            "Concrete candidate-vulnerability landing"
+          ],
+          "target_mental_model": "Given the same target successfully booted under QEMU/firmadyne, enumerate and rank its surface to land on one concrete candidate vulnerability, while correctly scoping what the emulation does and doesn't represent (e.g. unmodeled GPIO-driven peripherals).",
+          "likely_misconceptions": [
+            "A clean emulated boot means the device is now fully represented, including physical sensors/actuators"
+          ],
+          "spiral_links": [
+            "ch06.it04",
+            "ch07.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it04",
+          "item_index": 4,
+          "title": "The Unaided Decision — Final Synthesis",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch08.it01",
+            "ch08.it02",
+            "ch08.it03"
+          ],
+          "concepts_introduced": [
+            "Integrated four-part decision synthesis (architecture, boot stage, extraction plan, access-method + reason)",
+            "Adaptive, non-fixed pipeline ordering"
+          ],
+          "target_mental_model": "Given a never-seen device/blob description with no further scaffolding, independently produce the architecture, boot-chain stage, filesystem-extraction plan, and the static/emulation/hardware call with one stated reason — matching the course's terminal learning goal.",
+          "likely_misconceptions": [
+            "There is one universally correct pipeline order (always ID → extract → boot → exploit), rather than an order that adapts to incoming evidence"
+          ],
+          "spiral_links": [
+            "ch01.it02",
+            "ch02.it04",
+            "ch03.it04",
+            "ch04.it04",
+            "ch05.it04",
+            "ch06.it04",
+            "ch07.it04"
+          ],
+          "estimated_wm_chunks": 4
+        }
+      ]
+    }
+  ]
+}

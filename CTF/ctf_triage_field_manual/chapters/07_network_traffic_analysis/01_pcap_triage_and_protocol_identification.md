@@ -11,12 +11,12 @@ PCAP triage is the process of taking an unlabeled packet capture and rapidly det
 - Confirm the capture format before trusting any tool's default parser.
 - Magic bytes distinguish libpcap, pcapng, and less common formats (ERF, snoop, NetFlow exports).
 
-| Format | Magic Bytes (hex) | Extension | Notes |
-|---|---|---|---|
-| libpcap (classic) | `D4 C3 B2 A1` (LE) / `A1 B2 C3 D4` (BE) | `.pcap` | Older format, single link-layer type per file |
-| pcapng | `0A 0D 0D 0A` | `.pcapng` | Block-based, supports multiple interfaces/link types, comments |
-| Nanosecond pcap | `4D 3C B2 A1` | `.pcap` | Same as classic but ns timestamp resolution |
-| Snoop (Solaris) | `73 6E 6F 6F 70` (`snoop`) | `.snoop` | Rare in CTFs, `editcap` can convert |
+| Format            | Magic Bytes (hex)                       | Extension | Notes                                                          |
+| ----------------- | --------------------------------------- | --------- | -------------------------------------------------------------- |
+| libpcap (classic) | `D4 C3 B2 A1` (LE) / `A1 B2 C3 D4` (BE) | `.pcap`   | Older format, single link-layer type per file                  |
+| pcapng            | `0A 0D 0D 0A`                           | `.pcapng` | Block-based, supports multiple interfaces/link types, comments |
+| Nanosecond pcap   | `4D 3C B2 A1`                           | `.pcap`   | Same as classic but ns timestamp resolution                    |
+| Snoop (Solaris)   | `73 6E 6F 6F 70` (`snoop`)              | `.snoop`  | Rare in CTFs, `editcap` can convert                            |
 
 **Tool-and-Command Cheatsheet**
 

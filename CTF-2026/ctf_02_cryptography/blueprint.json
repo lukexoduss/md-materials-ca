@@ -1,0 +1,1476 @@
+{
+  "schema_version": 2,
+  "topic": "CTF 02 — Cryptography",
+  "expertise_level": "novice",
+  "learning_goal": "Given a crypto challenge, identify the primitive and the misuse class from the artifacts alone, then implement the attack from primitives (not a wrapper script) and recover the plaintext — unaided.",
+  "learner_baseline_summary": "Target Expertise Level: novice\nGeneral Background: Computer Science student and software engineer (2-5 years hands-on: async HTTP services, relational schema design and SQL, containerisation/deployment). Broad conceptual map — distributed systems, storage-engine internals, network layering — plus reading-level literacy in economics, accounting, political science, and history. Procedural layer is thin: I can follow and audit expert reasoning, but I cannot write code, derive formulas, or carry a formal proof unaided, because school mathematics and science were studied passively rather than from my own initiative. Treat me as a well-read novice rebuilding production ability from worked examples; do not mistake fluency for mastery. For adversarial security specifically: I have no competitive-CTF history, no debugger or disassembler fluency, and no operated memory model — I can name paging and stack frames but have never traced a return address, found an offset, or written shellcode.\nTopic-Specific Background: Assumes CTF 01 (byte manipulation, encoding chains, struct). Assumes no formal mathematics beyond rearranging a single equation. No derivation history.\nPreferred Notation: No single preference — choose what the content demands: Python for runnable systems examples, shell transcripts for tooling, pseudocode for algorithms, LaTeX ($...$ / $$...$$) for derivations, SQL for data models. For security units prefer exact commands with observed output over prose.\nKnown Foundations: Systems vocabulary: CAP, consistency models, quorums, leader election, replication, Storage engine internals: B-tree vs LSM, write-ahead logging, query planning, Async failure handling: backpressure, idempotency, retries, queues, Network layering: packets vs streams, DNS resolution, TLS as identity + confidentiality, Algorithmic complexity intuition; divide-and-conquer; recognising dynamic programming, Relational modelling and SQL semantics: joins, indexes, normalisation, migrations, Containerisation and deployment: images, logs, stack-trace triage, HTTP request/response, cookies, headers, status codes; CRUD app authoring, Reading-level literacy in economics, accounting, political science, and history\nDo NOT Assume (teach from scratch if needed): Syntax-level code recall — I audit code but cannot write it unaided; make me produce it, never assume it, Manual derivation of formulas, Algebraic manipulation beyond rearranging a single equation, Calculus as an active tool (limits, derivatives, integrals), Probability and statistics formalism (distributions, estimators, hypothesis tests), Formal proof technique and abstraction hierarchies, Tutorial-style step-following that never requires unaided production, The OS process and memory model as an OPERATED model: stack frames, return addresses, calling conventions, syscalls as executable objects. I can name them; I have never traced or manipulated them. Re-derive from a concrete binary trace before relying on any of it., Assembly or instruction-set fluency of any kind, C-level pointer debugging (gdb, core dumps, `valgrind`), Filesystem, disk-image, or memory-image internals, Command-line forensics/RE tool fluency (Volatility, tshark, Ghidra, pwndbg), Offensive-web methodology (I have built apps, never exploited them), Firmware, MCU, UART/JTAG, or ARM/MIPS exposure, Any competitive-CTF mechanics: jeopardy scoring, flag format, triage, timeboxing, Review by re-reading. A prerequisite is 'refreshed' only when I have re-derived it from a concrete artifact and passed an unassisted production check. Passive re-reading of something I can already follow produces recall fluency, not storage strength.\nDomain [Cryptography | novice]: known=XOR and modular arithmetic as operations — not as attack surfaces (Vocabulary only: has heard of RSA/AES/hashing. No derivation history. Build every attack on a toy instance first; the attack is only real once executed.)",
+  "assumed_prerequisites": [
+    "CTF01: byte-level manipulation",
+    "CTF01: hex and base64 encoding chains",
+    "CTF01: struct packing and endianness",
+    "XOR as an operation",
+    "Modular remainder as an operation",
+    "Rearranging a single equation",
+    "Containerisation: images, logs, stack-trace triage",
+    "Network layering: packets vs streams",
+    "TLS as identity + confidentiality",
+    "HTTP requests, cookies, headers, status codes",
+    "Algorithmic complexity intuition and divide-and-conquer"
+  ],
+  "pretraining_gaps": [
+    "Writing Python loops, functions and data structures from a blank file without a template",
+    "Treating modular arithmetic as reversible operations on bytes",
+    "Rearranging XOR relations to solve for any unknown operand",
+    "Converting between byte strings and large integers",
+    "Estimating search space, expected trials and chance coincidences by counting",
+    "Driving a local or remote challenge oracle programmatically",
+    "Competitive-CTF mechanics: triage, timeboxing, hypothesis logging, flag recognition",
+    "Number theory used by RSA and DSA: gcd, modular inverse, modular exponentiation, Chinese Remainder Theorem"
+  ],
+  "chapters": [
+    {
+      "id": "ch00",
+      "chapter_index": 0,
+      "title": "Production Floor: Code, Bytes and Arithmetic You Can Write Cold",
+      "summary": "Convert audit-level reading into unaided production of the small set of operations every later attack is assembled from.",
+      "is_pretraining": true,
+      "items": [
+        {
+          "id": "ch00.it01",
+          "item_index": 1,
+          "title": "A Pinned Lab and the Predict-Then-Run Rule",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "Containerisation: images, logs, stack-trace triage"
+          ],
+          "concepts_introduced": [
+            "Pinned Debian lab image with recorded package versions",
+            "Predict-then-run transcript"
+          ],
+          "target_mental_model": "Builds the lab from a blank Dockerfile, records installed versions from observed output, and writes a prediction before every command so that surprises are visible.",
+          "likely_misconceptions": [
+            "Hypothesis: a script that ran once will run on any image. Killed by an import failure on a clean container; the environment is part of the solution."
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch00.it02",
+          "item_index": 2,
+          "title": "Byte Loops From a Blank File",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it01",
+            "CTF01: byte-level manipulation"
+          ],
+          "concepts_introduced": [
+            "Indexed and paired iteration over bytes",
+            "Accumulator loop",
+            "Function with explicit return and assertion test"
+          ],
+          "target_mental_model": "Writes fixed XOR and hex round-trip functions unaided and predicts the type and length of every intermediate value.",
+          "likely_misconceptions": [
+            "Hypothesis: indexing a bytes object yields a one-byte string. Killed by the observed integer type."
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it03",
+          "item_index": 3,
+          "title": "Count, Score, Rank",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "Frequency table with a dictionary",
+            "Scoring function over candidate plaintexts",
+            "Ranked candidate search"
+          ],
+          "target_mental_model": "Implements a scorer that ranks English text above noise and can say why a given wrong candidate scored high.",
+          "likely_misconceptions": [
+            "Hypothesis: all-printable output means correct plaintext. Killed by several printable but meaningless candidates."
+          ],
+          "spiral_links": [
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it04",
+          "item_index": 4,
+          "title": "Wraparound Arithmetic on Bytes",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it02",
+            "Modular remainder as an operation"
+          ],
+          "concepts_introduced": [
+            "Wraparound as remainder",
+            "Additive inverse as undo",
+            "Congruence naming"
+          ],
+          "target_mental_model": "Traces a shift cipher byte by byte (anchor: picoCTF 2021 Mod 26), writes its inverse, and only then names the operation modular addition.",
+          "likely_misconceptions": [
+            "Hypothesis: every modular operation can be undone. Killed by multiplying by 2 mod 256, where two inputs collide."
+          ],
+          "spiral_links": [
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it05",
+          "item_index": 5,
+          "title": "XOR as a Solvable Equation",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it02",
+            "XOR as an operation",
+            "Rearranging a single equation"
+          ],
+          "concepts_introduced": [
+            "Self-inverse property",
+            "Order and grouping independence",
+            "Solving for any operand"
+          ],
+          "target_mental_model": "Given any two of plaintext, key and ciphertext, derives the third, and derives that C1 XOR C2 removes a shared key.",
+          "likely_misconceptions": [
+            "Hypothesis: XOR output is always unreadable and therefore secure. Killed by recovering the key from one known plaintext byte."
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it06",
+          "item_index": 6,
+          "title": "Bytes as One Large Number",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it04",
+            "CTF01: struct packing and endianness"
+          ],
+          "concepts_introduced": [
+            "Byte string to big integer conversion",
+            "Bit length",
+            "Modular exponentiation notation"
+          ],
+          "target_mental_model": "Hand-converts a three-byte string to an integer and back, and predicts the effect of a wrong byte order or output length.",
+          "likely_misconceptions": [
+            "Hypothesis: converting back to bytes preserves leading zeros automatically. Killed by a length mismatch on a zero-prefixed input."
+          ],
+          "spiral_links": [
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it07",
+          "item_index": 7,
+          "title": "Counting Before Computing",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch00.it03",
+            "Algorithmic complexity intuition and divide-and-conquer"
+          ],
+          "concepts_introduced": [
+            "Search space size",
+            "Expected trials",
+            "Chance coincidence rate"
+          ],
+          "target_mental_model": "Decides by arithmetic whether a brute force fits the timebox and whether an observed repeat is plausibly accidental.",
+          "likely_misconceptions": [
+            "Hypothesis: a 128-bit key can be brute forced if the loop is optimised. Killed by computing the runtime from a measured trial rate."
+          ],
+          "spiral_links": [
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it08",
+          "item_index": 8,
+          "title": "Driving an Oracle",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it02",
+            "Network layering: packets vs streams"
+          ],
+          "concepts_introduced": [
+            "Oracle as a queryable function",
+            "Delimiter-based stream reading",
+            "Query accounting"
+          ],
+          "target_mental_model": "Writes a socket client and a local stub oracle with the same interface, so attacks are developed offline and then pointed at a service.",
+          "likely_misconceptions": [
+            "Hypothesis: one receive call returns one full response. Killed by a truncated reply split across reads."
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch01",
+      "chapter_index": 1,
+      "title": "Triage: From Artifact to Hypothesis",
+      "summary": "Name the primitive and the suspected misuse from measurable evidence before writing any attack code.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch01.it01",
+          "item_index": 1,
+          "title": "Encoding, Encryption, Hash, Signature",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch00.it06",
+            "CTF01: hex and base64 encoding chains",
+            "TLS as identity + confidentiality"
+          ],
+          "concepts_introduced": [
+            "Reversibility without a key",
+            "Keyed confidentiality",
+            "Digest and authenticity tag"
+          ],
+          "target_mental_model": "Sorts unlabelled artifacts (anchor: Cryptopals Set 1 inputs) by what is needed to reverse or verify each one.",
+          "likely_misconceptions": [
+            "Hypothesis: base64-looking text is encrypted. Killed by direct decoding to readable structure."
+          ],
+          "spiral_links": [
+            "ch00.it06"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it02",
+          "item_index": 2,
+          "title": "Measuring Ciphertext",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it01",
+            "ch00.it03",
+            "ch00.it07"
+          ],
+          "concepts_introduced": [
+            "Length and common-divisor test",
+            "Byte distribution profile",
+            "Repeated-chunk count"
+          ],
+          "target_mental_model": "Writes a measurement script and states which primitive families each reading supports or rules out, including when the sample is too short to decide.",
+          "likely_misconceptions": [
+            "Hypothesis: a length divisible by 16 proves AES. Killed by a short sample from another source with the same property."
+          ],
+          "spiral_links": [
+            "ch00.it03",
+            "ch00.it07"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it03",
+          "item_index": 3,
+          "title": "Reading Challenge Source as an Attacker",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it01",
+            "ch00.it08"
+          ],
+          "concepts_introduced": [
+            "Secret and public value inventory",
+            "Attacker-controlled input",
+            "Observable leak"
+          ],
+          "target_mental_model": "Annotates a generator script with where key, nonce and randomness originate, what the attacker controls and what comes back.",
+          "likely_misconceptions": [
+            "Hypothesis: the vulnerability is inside the AES or SHA library call. Killed by locating the flaw in the surrounding usage."
+          ],
+          "spiral_links": [
+            "ch00.it08"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it04",
+          "item_index": 4,
+          "title": "The Triage Card: Primitive, Misuse, Kill Test, Timebox",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch01.it02",
+            "ch01.it03"
+          ],
+          "concepts_introduced": [
+            "Primitive versus misuse class",
+            "Cheapest falsifying test",
+            "Re-triage trigger and timebox",
+            "Flag-format check"
+          ],
+          "target_mental_model": "Produces a written card with one primary and one rejected hypothesis, the test that separates them, and a stop condition.",
+          "likely_misconceptions": [
+            "Hypothesis: identifying the primitive identifies the attack. Killed by two AES challenges that need unrelated attacks."
+          ],
+          "spiral_links": [
+            "ch01.it02",
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 4
+        }
+      ]
+    },
+    {
+      "id": "ch02",
+      "chapter_index": 2,
+      "title": "XOR With Short or Predictable Keys",
+      "summary": "When a key is shorter than the message, language statistics and known bytes give it back.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch02.it01",
+          "item_index": 1,
+          "title": "Single-Byte XOR by Exhaustion",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it03",
+            "ch00.it05",
+            "ch01.it04"
+          ],
+          "concepts_introduced": [
+            "256-key exhaustive search",
+            "Score-based key selection",
+            "Detecting the encrypted line among decoys"
+          ],
+          "target_mental_model": "Solves Cryptopals challenges 3 and 4 from a blank file and predicts how short inputs make the scorer fail.",
+          "likely_misconceptions": [
+            "Hypothesis: the line with the most unusual bytes is the target. Killed by scoring every line under every key."
+          ],
+          "spiral_links": [
+            "ch00.it03",
+            "ch00.it05"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it02",
+          "item_index": 2,
+          "title": "Repeating-Key XOR and Column Splitting",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it01",
+            "ch00.it04"
+          ],
+          "concepts_introduced": [
+            "Key position as index remainder",
+            "Column transposition",
+            "Reduction to single-byte problems"
+          ],
+          "target_mental_model": "Implements Cryptopals challenge 5 and traces which ciphertext bytes share each key byte.",
+          "likely_misconceptions": [
+            "Hypothesis: a longer key forces exhaustive search over the whole key. Killed by solving each column independently."
+          ],
+          "spiral_links": [
+            "ch00.it04",
+            "ch02.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it03",
+          "item_index": 3,
+          "title": "Finding the Key Length",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it02",
+            "ch00.it07"
+          ],
+          "concepts_introduced": [
+            "Hamming distance",
+            "Length-normalised comparison",
+            "Candidate key sizes"
+          ],
+          "target_mental_model": "Explains from XOR cancellation why the correct key size lowers the distance, then measures it on Cryptopals challenge 6.",
+          "likely_misconceptions": [
+            "Hypothesis: the single lowest score is always the key size. Killed by a multiple or noisy candidate; test several."
+          ],
+          "spiral_links": [
+            "ch00.it05",
+            "ch00.it07"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it04",
+          "item_index": 4,
+          "title": "Assembling the Full Break",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it01",
+            "ch02.it03"
+          ],
+          "concepts_introduced": [
+            "Attack pipeline with intermediate checks",
+            "Partial-key repair"
+          ],
+          "target_mental_model": "Completes Cryptopals challenge 6 unaided, diagnosing which stage is wrong from the shape of the garbled output.",
+          "likely_misconceptions": [
+            "Hypothesis: any garbled output means the whole method is wrong. Killed by periodic errors that point to one bad key byte."
+          ],
+          "spiral_links": [
+            "ch02.it02",
+            "ch02.it03"
+          ],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch02.it05",
+          "item_index": 5,
+          "title": "Known Plaintext and the XOR Detection Signature",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it04",
+            "ch01.it04"
+          ],
+          "concepts_introduced": [
+            "Crib-based key recovery",
+            "XOR detection signature"
+          ],
+          "target_mental_model": "Recognises short-key XOR from non-block lengths, periodic structure and a predictable header; timebox 45 minutes, re-triage if no key size yields language-like columns.",
+          "likely_misconceptions": [
+            "Hypothesis: without the key, a known header is useless. Killed by deriving the key bytes directly from it."
+          ],
+          "spiral_links": [
+            "ch00.it05",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    },
+    {
+      "id": "ch03",
+      "chapter_index": 3,
+      "title": "Stream Modes: Keystream Reuse and Malleability",
+      "summary": "A stream mode is XOR with a generated key, so repeating the generator inputs or trusting unauthenticated output breaks it.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch03.it01",
+          "item_index": 1,
+          "title": "Building CTR From One Block Call",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it05",
+            "ch00.it06",
+            "ch02.it02",
+            "CTF01: struct packing and endianness"
+          ],
+          "concepts_introduced": [
+            "Block cipher as keyed 16-byte permutation",
+            "Nonce and counter block",
+            "Generated keystream"
+          ],
+          "target_mental_model": "Implements Cryptopals challenge 18 using only a single-block AES call and predicts every counter block.",
+          "likely_misconceptions": [
+            "Hypothesis: CTR needs the AES decrypt function to decrypt. Killed by decrypting with the same keystream generation."
+          ],
+          "spiral_links": [
+            "ch00.it05"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it02",
+          "item_index": 2,
+          "title": "Fixed Nonce: Statistical Column Attack",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it01",
+            "ch02.it04"
+          ],
+          "concepts_introduced": [
+            "Keystream reuse across messages",
+            "Cross-message columns",
+            "Common-length truncation"
+          ],
+          "target_mental_model": "Recovers the keystream for Cryptopals challenge 20 by reusing the repeating-key XOR solver.",
+          "likely_misconceptions": [
+            "Hypothesis: AES strength protects reused keystream. Killed by recovering plaintext without ever learning the AES key."
+          ],
+          "spiral_links": [
+            "ch02.it02",
+            "ch02.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it03",
+          "item_index": 3,
+          "title": "Crib Dragging",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it02",
+            "ch02.it05"
+          ],
+          "concepts_introduced": [
+            "Guessed-word placement",
+            "Cross-message consistency check"
+          ],
+          "target_mental_model": "Extends partial plaintext on Cryptopals challenge 19, accepting a guess only when every other message stays sensible.",
+          "likely_misconceptions": [
+            "Hypothesis: a guess that reads well in one message is confirmed. Killed by nonsense appearing in another at the same offset."
+          ],
+          "spiral_links": [
+            "ch00.it05",
+            "ch02.it05"
+          ],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch03.it04",
+          "item_index": 4,
+          "title": "Editing Ciphertext: Bit Flips and Re-encryption Oracles",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it01",
+            "ch00.it08"
+          ],
+          "concepts_introduced": [
+            "Ciphertext malleability",
+            "Chosen-difference edit",
+            "Edit oracle leaking keystream"
+          ],
+          "target_mental_model": "Forges a field for Cryptopals challenge 26 and recovers plaintext through the edit interface of challenge 25.",
+          "likely_misconceptions": [
+            "Hypothesis: ciphertext that cannot be read cannot be meaningfully changed. Killed by a targeted plaintext change at a chosen offset."
+          ],
+          "spiral_links": [
+            "ch00.it05",
+            "ch00.it08"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it05",
+          "item_index": 5,
+          "title": "Stream-Mode Detection Signature",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch03.it03",
+            "ch03.it04",
+            "ch01.it04"
+          ],
+          "concepts_introduced": [
+            "Length-preserving ciphertext tell",
+            "Static nonce tell",
+            "Keystream-reuse versus malleability decision"
+          ],
+          "target_mental_model": "Chooses between reuse and forgery attacks from source and ciphertext relations; timebox 60 minutes, re-triage if XOR of two ciphertexts shows no structure.",
+          "likely_misconceptions": [
+            "Hypothesis: variable ciphertext length rules out AES. Killed by AES-CTR output matching plaintext length."
+          ],
+          "spiral_links": [
+            "ch01.it02",
+            "ch02.it05"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch04",
+      "chapter_index": 4,
+      "title": "AES-ECB: Determinism as a Leak",
+      "summary": "Equal input blocks give equal output blocks, which permits detection, byte recovery and block splicing.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch04.it01",
+          "item_index": 1,
+          "title": "Block Boundaries and PKCS#7 Padding",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it01",
+            "ch00.it04"
+          ],
+          "concepts_introduced": [
+            "Block partitioning",
+            "PKCS#7 pad value",
+            "Strict padding validation"
+          ],
+          "target_mental_model": "Writes pad and strict unpad for Cryptopals challenges 9 and 15 and predicts the extra block on aligned input.",
+          "likely_misconceptions": [
+            "Hypothesis: aligned plaintext needs no padding. Killed by the unpad ambiguity this creates."
+          ],
+          "spiral_links": [
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it02",
+          "item_index": 2,
+          "title": "Detecting ECB",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch04.it01",
+            "ch01.it02",
+            "ch00.it08"
+          ],
+          "concepts_introduced": [
+            "Block-wise determinism",
+            "Repeated-block test",
+            "Chosen-input mode probe"
+          ],
+          "target_mental_model": "Decrypts challenge 7, finds the ECB sample in challenge 8 and builds the probe of challenge 11.",
+          "likely_misconceptions": [
+            "Hypothesis: no repeated blocks means not ECB. Killed by an ECB sample whose plaintext never repeats on a boundary."
+          ],
+          "spiral_links": [
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it03",
+          "item_index": 3,
+          "title": "Byte-at-a-Time Suffix Recovery",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it02",
+            "ch00.it07"
+          ],
+          "concepts_introduced": [
+            "Block-size discovery",
+            "Controlled alignment",
+            "One-unknown-byte dictionary"
+          ],
+          "target_mental_model": "Draws the block layout for each query and implements Cryptopals challenge 12 against a self-written oracle.",
+          "likely_misconceptions": [
+            "Hypothesis: recovering a suffix requires the key. Killed by recovering it with at most 256 comparisons per byte."
+          ],
+          "spiral_links": [
+            "ch00.it07",
+            "ch00.it08"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it04",
+          "item_index": 4,
+          "title": "Cut-and-Paste Block Forgery",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it01",
+            "ch04.it02",
+            "HTTP requests, cookies, headers, status codes"
+          ],
+          "concepts_introduced": [
+            "Block independence",
+            "Alignment engineering",
+            "Ciphertext block splicing"
+          ],
+          "target_mental_model": "Constructs an admin profile for Cryptopals challenge 13 by planning block contents on paper first.",
+          "likely_misconceptions": [
+            "Hypothesis: input sanitising of delimiters stops forgery. Killed by splicing whole valid ciphertext blocks."
+          ],
+          "spiral_links": [
+            "ch03.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it05",
+          "item_index": 5,
+          "title": "ECB Detection Signature",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch04.it03",
+            "ch04.it04",
+            "ch01.it04"
+          ],
+          "concepts_introduced": [
+            "ECB artifact tells",
+            "Recovery versus forgery selection"
+          ],
+          "target_mental_model": "Selects suffix recovery or splicing from what is controllable and observable; timebox 60 minutes, re-triage if identical chosen blocks do not repeat.",
+          "likely_misconceptions": [
+            "Hypothesis: every block-aligned ciphertext is ECB. Killed by the chosen-input probe."
+          ],
+          "spiral_links": [
+            "ch03.it05",
+            "ch04.it02"
+          ],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    },
+    {
+      "id": "ch05",
+      "chapter_index": 5,
+      "title": "AES-CBC: Chaining, Forgery and the Padding Oracle",
+      "summary": "The XOR step in CBC hands the attacker control of decrypted bytes and turns a validity error into plaintext.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch05.it01",
+          "item_index": 1,
+          "title": "CBC by Hand",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch04.it01",
+            "ch04.it02",
+            "ch00.it05"
+          ],
+          "concepts_introduced": [
+            "Previous-block chaining",
+            "Initialisation vector",
+            "Pre-XOR intermediate state"
+          ],
+          "target_mental_model": "Implements Cryptopals challenge 10 from single-block calls and labels the intermediate state in a two-block trace.",
+          "likely_misconceptions": [
+            "Hypothesis: one flipped ciphertext bit corrupts the entire message. Killed by tracing exactly two affected blocks."
+          ],
+          "spiral_links": [
+            "ch00.it05",
+            "ch04.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it02",
+          "item_index": 2,
+          "title": "CBC Bit Flipping",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it01",
+            "ch03.it04"
+          ],
+          "concepts_introduced": [
+            "Next-block targeted change",
+            "Sacrificial block"
+          ],
+          "target_mental_model": "Derives the flip mask by XOR rearrangement and completes Cryptopals challenge 16.",
+          "likely_misconceptions": [
+            "Hypothesis: flip the byte in the block you want to change. Killed by that block turning to noise."
+          ],
+          "spiral_links": [
+            "ch03.it04"
+          ],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch05.it03",
+          "item_index": 3,
+          "title": "One Byte From a Validity Bit",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch05.it02",
+            "ch04.it01",
+            "ch00.it08"
+          ],
+          "concepts_introduced": [
+            "Padding validity leak",
+            "Intermediate byte derivation",
+            "False-positive check"
+          ],
+          "target_mental_model": "Derives plaintext of the last byte on a toy instance of Cryptopals challenge 17 and verifies it is not an accidental longer padding.",
+          "likely_misconceptions": [
+            "Hypothesis: a yes-or-no error reveals almost nothing. Killed by recovering an exact byte within 256 queries plus a check."
+          ],
+          "spiral_links": [
+            "ch04.it01",
+            "ch05.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it04",
+          "item_index": 4,
+          "title": "Full Padding Oracle Decryption",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it03"
+          ],
+          "concepts_introduced": [
+            "Suffix re-targeting to the next pad value",
+            "Block-by-block recovery"
+          ],
+          "target_mental_model": "Implements the whole attack for Cryptopals challenge 17 and maps it to the error-channel flaw of CVE-2010-3332.",
+          "likely_misconceptions": [
+            "Hypothesis: the oracle must return plaintext or detailed errors. Killed by any two distinguishable responses being enough."
+          ],
+          "spiral_links": [
+            "ch00.it08",
+            "ch04.it03"
+          ],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch05.it05",
+          "item_index": 5,
+          "title": "IV Misuse: When the IV Is the Key",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch05.it01",
+            "ch05.it02"
+          ],
+          "concepts_introduced": [
+            "IV requirements",
+            "Crafted-block key extraction"
+          ],
+          "target_mental_model": "Derives the key-recovery relation for Cryptopals challenge 27 and contrasts it with the fixed-IV flaw class of CVE-2020-1472, which uses a different mode.",
+          "likely_misconceptions": [
+            "Hypothesis: the IV is public so its choice does not matter. Killed by full key recovery."
+          ],
+          "spiral_links": [
+            "ch03.it02",
+            "ch05.it01"
+          ],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch05.it06",
+          "item_index": 6,
+          "title": "CBC Detection Signature",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch05.it04",
+            "ch05.it05",
+            "ch04.it05"
+          ],
+          "concepts_introduced": [
+            "Distinct error or timing response",
+            "Unauthenticated IV and ciphertext tell",
+            "CBC attack selection"
+          ],
+          "target_mental_model": "Picks flip, oracle or IV attack from the artifacts (field context: CVE-2014-3566); timebox 90 minutes, re-triage if modified padding produces no response difference.",
+          "likely_misconceptions": [
+            "Hypothesis: TLS-style encryption implies integrity by itself. Killed by accepted tampered ciphertext in the unauthenticated target."
+          ],
+          "spiral_links": [
+            "ch03.it05",
+            "ch04.it05"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch06",
+      "chapter_index": 6,
+      "title": "Predictable Randomness",
+      "summary": "A generator with a guessable seed or exposed state makes every derived secret reproducible.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch06.it01",
+          "item_index": 1,
+          "title": "Brute Forcing a Time Seed",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it07",
+            "ch01.it03"
+          ],
+          "concepts_introduced": [
+            "Deterministic seeded output",
+            "Bounded seed window",
+            "Output match test"
+          ],
+          "target_mental_model": "Computes the seed window size and recovers the seed for Cryptopals challenge 22.",
+          "likely_misconceptions": [
+            "Hypothesis: random-looking output is unpredictable. Killed by reproducing it exactly from a timestamp."
+          ],
+          "spiral_links": [
+            "ch00.it07"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it02",
+          "item_index": 2,
+          "title": "Writing MT19937",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch06.it01",
+            "ch00.it04",
+            "ch00.it05"
+          ],
+          "concepts_introduced": [
+            "624-word internal state",
+            "State twist",
+            "Output tempering",
+            "32-bit masking"
+          ],
+          "target_mental_model": "Implements Cryptopals challenge 21 from the published algorithm and checks outputs against a reference implementation.",
+          "likely_misconceptions": [
+            "Hypothesis: Python integers wrap at 32 bits like the reference. Killed by divergence until masks are applied."
+          ],
+          "spiral_links": [
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch06.it03",
+          "item_index": 3,
+          "title": "Untempering and Cloning",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch06.it02"
+          ],
+          "concepts_introduced": [
+            "Inverting shift-and-XOR bit by bit",
+            "State reconstruction from outputs"
+          ],
+          "target_mental_model": "Inverts each tempering step on a small bit width, then clones the generator for Cryptopals challenge 23.",
+          "likely_misconceptions": [
+            "Hypothesis: tempering is one-way like a hash. Killed by exact round-trip inversion."
+          ],
+          "spiral_links": [
+            "ch00.it05",
+            "ch06.it02"
+          ],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch06.it04",
+          "item_index": 4,
+          "title": "A Weak Generator as a Stream Cipher",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch06.it02",
+            "ch03.it01",
+            "ch02.it05"
+          ],
+          "concepts_introduced": [
+            "Generator-derived keystream",
+            "Small seed space search with known plaintext"
+          ],
+          "target_mental_model": "Recognises the stream-cipher shape under a custom generator and solves Cryptopals challenge 24.",
+          "likely_misconceptions": [
+            "Hypothesis: custom construction means no known attack applies. Killed by reduction to a seed search."
+          ],
+          "spiral_links": [
+            "ch02.it05",
+            "ch03.it01"
+          ],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch06.it05",
+          "item_index": 5,
+          "title": "Weak Randomness Detection Signature",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch06.it03",
+            "ch06.it04",
+            "ch01.it04"
+          ],
+          "concepts_introduced": [
+            "Non-cryptographic generator tell",
+            "Seed entropy audit"
+          ],
+          "target_mental_model": "Audits source for seed origin and output exposure, using CVE-2008-0166 as the field case; timebox 60 minutes, re-triage if the generator is the operating system secure source.",
+          "likely_misconceptions": [
+            "Hypothesis: a long key is a strong key. Killed by a key space limited by the seeds that could produce it."
+          ],
+          "spiral_links": [
+            "ch00.it07",
+            "ch06.it01"
+          ],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    },
+    {
+      "id": "ch07",
+      "chapter_index": 7,
+      "title": "Hashes and MACs: Extension and Leakage",
+      "summary": "A digest that exposes internal state or a comparison that exposes progress lets an attacker authenticate without the secret.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch07.it01",
+          "item_index": 1,
+          "title": "Message Padding and Chaining State",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it06",
+            "ch04.it01",
+            "ch01.it01"
+          ],
+          "concepts_introduced": [
+            "Secret-prefix MAC",
+            "Length-encoded padding",
+            "Chaining state as digest"
+          ],
+          "target_mental_model": "Builds the SHA-1 padding bytes by hand for a short input in the setting of Cryptopals challenge 28.",
+          "likely_misconceptions": [
+            "Hypothesis: hash padding is the same as PKCS#7. Killed by a digest mismatch and the encoded bit length."
+          ],
+          "spiral_links": [
+            "ch04.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it02",
+          "item_index": 2,
+          "title": "Writing the SHA-1 Compression Loop",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it01",
+            "ch06.it02"
+          ],
+          "concepts_introduced": [
+            "Message schedule",
+            "Round state update",
+            "Test-vector verification"
+          ],
+          "target_mental_model": "Implements SHA-1 from RFC 3174 with an injectable starting state and verifies it against the published vectors.",
+          "likely_misconceptions": [
+            "Hypothesis: a nearly correct hash gives a nearly correct digest. Killed by one-bit errors changing the whole output."
+          ],
+          "spiral_links": [
+            "ch06.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it03",
+          "item_index": 3,
+          "title": "Length Extension With Known Secret Length",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it02"
+          ],
+          "concepts_introduced": [
+            "Digest-to-state reload",
+            "Glue padding",
+            "Adjusted total length"
+          ],
+          "target_mental_model": "Forges an extended tag for Cryptopals challenge 29 on a toy secret and predicts the exact server-side bytes.",
+          "likely_misconceptions": [
+            "Hypothesis: appending data requires knowing the secret. Killed by an accepted forged tag."
+          ],
+          "spiral_links": [
+            "ch07.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it04",
+          "item_index": 4,
+          "title": "Unknown Secret Length",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it03",
+            "ch00.it08",
+            "HTTP requests, cookies, headers, status codes"
+          ],
+          "concepts_introduced": [
+            "Length guessing loop",
+            "Binary-safe request encoding"
+          ],
+          "target_mental_model": "Automates forgery against a local verifier, relating it to the 2009 Flickr API signature forgery by Duong and Rizzo.",
+          "likely_misconceptions": [
+            "Hypothesis: rejection proves length extension does not apply. Killed by acceptance at another length or after fixing encoding."
+          ],
+          "spiral_links": [
+            "ch00.it08",
+            "ch07.it03"
+          ],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch07.it05",
+          "item_index": 5,
+          "title": "Timing Leak in Tag Comparison",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it01",
+            "ch00.it07",
+            "ch00.it08"
+          ],
+          "concepts_introduced": [
+            "Early-exit comparison",
+            "Repeated measurement and median",
+            "Prefix-by-prefix recovery"
+          ],
+          "target_mental_model": "Recovers a tag against the artificial delay of Cryptopals challenge 31 and predicts how noise changes the sample count.",
+          "likely_misconceptions": [
+            "Hypothesis: one timing sample per guess is enough. Killed by outliers selecting a wrong byte."
+          ],
+          "spiral_links": [
+            "ch00.it07",
+            "ch05.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it06",
+          "item_index": 6,
+          "title": "Hash and MAC Detection Signature",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch07.it04",
+            "ch07.it05",
+            "ch01.it04"
+          ],
+          "concepts_introduced": [
+            "Secret-prefix construction tell",
+            "HMAC distinction",
+            "Comparison-leak tell"
+          ],
+          "target_mental_model": "Distinguishes extendable constructions from HMAC in source; timebox 60 minutes, re-triage if the tag is HMAC and comparison is constant-time.",
+          "likely_misconceptions": [
+            "Hypothesis: every use of SHA-1 or SHA-256 permits length extension. Killed by HMAC rejecting the forgery."
+          ],
+          "spiral_links": [
+            "ch01.it01",
+            "ch07.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch08",
+      "chapter_index": 8,
+      "title": "RSA Parameter Misuse",
+      "summary": "RSA falls when its numbers are too small, shared or reused in ways visible from the public values.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch08.it01",
+          "item_index": 1,
+          "title": "gcd and Modular Inverse by Table",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it04",
+            "Rearranging a single equation"
+          ],
+          "concepts_introduced": [
+            "Euclidean algorithm",
+            "Back-substitution",
+            "Modular inverse existence"
+          ],
+          "target_mental_model": "Traces extended Euclid on small numbers, then codes it and predicts when no inverse exists.",
+          "likely_misconceptions": [
+            "Hypothesis: modular inverse is ordinary division then remainder. Killed by a non-integer result and a failed check."
+          ],
+          "spiral_links": [
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it02",
+          "item_index": 2,
+          "title": "A Toy RSA Instance End to End",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch08.it01",
+            "ch00.it06"
+          ],
+          "concepts_introduced": [
+            "Square-and-multiply",
+            "Public modulus and exponent",
+            "Private exponent from the prime factors"
+          ],
+          "target_mental_model": "Computes keys and a round trip for tiny primes on paper, then implements Cryptopals challenge 39.",
+          "likely_misconceptions": [
+            "Hypothesis: the private exponent can be computed from the modulus alone. Killed by needing the factors to form the totient."
+          ],
+          "spiral_links": [
+            "ch00.it06",
+            "ch08.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it03",
+          "item_index": 3,
+          "title": "Factorable Modulus",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch08.it02",
+            "ch00.it07"
+          ],
+          "concepts_introduced": [
+            "Modulus bit-length triage",
+            "Factor lookup or factoring tool",
+            "Key reconstruction from factors"
+          ],
+          "target_mental_model": "Solves picoCTF 2021 Mind your Ps and Qs, writing the key reconstruction and decryption unaided.",
+          "likely_misconceptions": [
+            "Hypothesis: RSA is secure regardless of modulus size. Killed by factoring the small public modulus."
+          ],
+          "spiral_links": [
+            "ch00.it07",
+            "ch08.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it04",
+          "item_index": 4,
+          "title": "Shared Primes Across Keys",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch08.it01",
+            "ch08.it02",
+            "ch06.it05"
+          ],
+          "concepts_introduced": [
+            "Pairwise gcd sweep",
+            "Entropy failure in key generation"
+          ],
+          "target_mental_model": "Breaks a self-generated toy pair sharing a prime and ties it to the 2012 Heninger et al. study, Mining Your Ps and Qs.",
+          "likely_misconceptions": [
+            "Hypothesis: two large moduli are safe because each is hard to factor. Killed by an instant gcd."
+          ],
+          "spiral_links": [
+            "ch06.it05",
+            "ch08.it01"
+          ],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch08.it05",
+          "item_index": 5,
+          "title": "Small Exponent, No Wraparound",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch08.it02",
+            "Algorithmic complexity intuition and divide-and-conquer"
+          ],
+          "concepts_introduced": [
+            "Message power smaller than modulus",
+            "Integer root by binary search"
+          ],
+          "target_mental_model": "Predicts from sizes whether the modulus was ever applied, and writes an exact integer cube root on a toy instance.",
+          "likely_misconceptions": [
+            "Hypothesis: a floating-point cube root suffices. Killed by wrong low bytes on a large integer."
+          ],
+          "spiral_links": [
+            "ch00.it06"
+          ],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch08.it06",
+          "item_index": 6,
+          "title": "Broadcast Attack With Three Moduli",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch08.it05",
+            "ch08.it01"
+          ],
+          "concepts_introduced": [
+            "Simultaneous remainder system",
+            "Chinese Remainder Theorem combination",
+            "Pairwise coprime requirement"
+          ],
+          "target_mental_model": "Combines tiny-number remainders by hand, then solves Cryptopals challenge 40.",
+          "likely_misconceptions": [
+            "Hypothesis: any three ciphertexts with exponent 3 work. Killed when the underlying messages differ."
+          ],
+          "spiral_links": [
+            "ch08.it01",
+            "ch08.it05"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it07",
+          "item_index": 7,
+          "title": "RSA Parameter Detection Signature",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch08.it03",
+            "ch08.it04",
+            "ch08.it06",
+            "ch01.it04"
+          ],
+          "concepts_introduced": [
+            "Public-value audit order",
+            "Attack selection from n, e and ciphertext count"
+          ],
+          "target_mental_model": "Chooses factor, gcd, root or broadcast from public values alone; timebox 45 minutes, re-triage if none of the size, sharing or exponent tests fires.",
+          "likely_misconceptions": [
+            "Hypothesis: factoring is the only way to break RSA. Killed by recovery through roots without any factor."
+          ],
+          "spiral_links": [
+            "ch08.it03",
+            "ch08.it05"
+          ],
+          "estimated_wm_chunks": 2
+        }
+      ]
+    },
+    {
+      "id": "ch09",
+      "chapter_index": 9,
+      "title": "RSA Oracles, Signature Nonces and the Blind Drill",
+      "summary": "Algebraic structure plus one leaked relation recovers messages or private keys, after which the whole manual is tested without labels.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch09.it01",
+          "item_index": 1,
+          "title": "Unpadded RSA Recovery Oracle",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch08.it02",
+            "ch08.it01",
+            "ch00.it08"
+          ],
+          "concepts_introduced": [
+            "Multiplicative property",
+            "Blinding the ciphertext",
+            "Unblinding with an inverse"
+          ],
+          "target_mental_model": "Verifies the property on tiny numbers, derives the unblinding step and completes Cryptopals challenge 41.",
+          "likely_misconceptions": [
+            "Hypothesis: refusing to decrypt a previously seen ciphertext protects it. Killed by decrypting a related one."
+          ],
+          "spiral_links": [
+            "ch03.it04",
+            "ch08.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch09.it02",
+          "item_index": 2,
+          "title": "Parity Oracle by Interval Halving",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch09.it01"
+          ],
+          "concepts_introduced": [
+            "One-bit parity leak",
+            "Doubling the hidden message",
+            "Exact interval bounds"
+          ],
+          "target_mental_model": "Traces the interval on a toy modulus, then solves Cryptopals challenge 46 with exact integer arithmetic.",
+          "likely_misconceptions": [
+            "Hypothesis: floating-point or truncated bounds are close enough. Killed by corrupted final bytes."
+          ],
+          "spiral_links": [
+            "ch05.it03",
+            "ch08.it05"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch09.it03",
+          "item_index": 3,
+          "title": "DSA Signing and a Known Nonce",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch08.it01",
+            "ch08.it02",
+            "ch07.it01"
+          ],
+          "concepts_introduced": [
+            "Signature pair r and s",
+            "Per-signature nonce",
+            "Solving for the private key"
+          ],
+          "target_mental_model": "Signs a toy instance, rearranges the signing equation for the private key and solves Cryptopals challenge 43.",
+          "likely_misconceptions": [
+            "Hypothesis: the nonce is harmless if the private key is large. Killed by key recovery from a small nonce search."
+          ],
+          "spiral_links": [
+            "ch08.it01",
+            "ch06.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch09.it04",
+          "item_index": 4,
+          "title": "Repeated Nonce",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch09.it03"
+          ],
+          "concepts_introduced": [
+            "Matching r detection",
+            "Eliminating the unknown across two signatures"
+          ],
+          "target_mental_model": "Derives nonce then private key for Cryptopals challenge 44 and maps the same flaw to the Sony PS3 ECDSA break presented by fail0verflow in 2010.",
+          "likely_misconceptions": [
+            "Hypothesis: different messages give unrelated signatures even with one nonce. Killed by identical r values."
+          ],
+          "spiral_links": [
+            "ch03.it02",
+            "ch09.it03"
+          ],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch09.it05",
+          "item_index": 5,
+          "title": "Oracle and Nonce Detection Signature",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch09.it02",
+            "ch09.it04",
+            "ch08.it07"
+          ],
+          "concepts_introduced": [
+            "Decryption-side leak tell",
+            "Signature collision and weak-nonce tell"
+          ],
+          "target_mental_model": "Separates parameter, oracle and nonce misuse from interface and data; timebox 90 minutes, re-triage if padding is verified or nonces show no relation.",
+          "likely_misconceptions": [
+            "Hypothesis: an RSA challenge with normal-looking public values is unbreakable. Killed by an oracle in the service behaviour."
+          ],
+          "spiral_links": [
+            "ch05.it06",
+            "ch08.it07"
+          ],
+          "estimated_wm_chunks": 2
+        },
+        {
+          "id": "ch09.it06",
+          "item_index": 6,
+          "title": "Blind Drill: Unlabelled Retired Challenges",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it05",
+            "ch03.it05",
+            "ch04.it05",
+            "ch05.it06",
+            "ch06.it05",
+            "ch07.it06",
+            "ch09.it05"
+          ],
+          "concepts_introduced": [
+            "Mixed-class triage under time limit",
+            "From-blank-file reimplementation",
+            "Post-solve error log"
+          ],
+          "target_mental_model": "Given shuffled artifacts from earlier anchors with names removed and fresh keys or plaintexts, identifies primitive and misuse, writes each attack without notes and records every wrong turn.",
+          "likely_misconceptions": [
+            "Hypothesis: being able to follow an earlier solution means it can be reproduced. Killed by the cold reimplementation attempt."
+          ],
+          "spiral_links": [
+            "ch01.it04",
+            "ch02.it04",
+            "ch05.it04",
+            "ch09.it04"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    }
+  ]
+}

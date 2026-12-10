@@ -1,0 +1,294 @@
+{
+  "topic": "ctf_02_cryptography",
+  "label": "CTF 02 — Cryptography",
+  "chapters": [
+    {
+      "chapter_index": 0,
+      "chapter_title": "Production Floor: Code, Bytes and Arithmetic You Can Write Cold",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "A Pinned Lab and the Predict-Then-Run Rule"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Byte Loops From a Blank File"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Count, Score, Rank"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Wraparound Arithmetic on Bytes"
+        },
+        {
+          "item_index": 5,
+          "item_title": "XOR as a Solvable Equation"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Bytes as One Large Number"
+        },
+        {
+          "item_index": 7,
+          "item_title": "Counting Before Computing"
+        },
+        {
+          "item_index": 8,
+          "item_title": "Driving an Oracle"
+        }
+      ]
+    },
+    {
+      "chapter_index": 1,
+      "chapter_title": "Triage: From Artifact to Hypothesis",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Encoding, Encryption, Hash, Signature"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Measuring Ciphertext"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Reading Challenge Source as an Attacker"
+        },
+        {
+          "item_index": 4,
+          "item_title": "The Triage Card: Primitive, Misuse, Kill Test, Timebox"
+        }
+      ]
+    },
+    {
+      "chapter_index": 2,
+      "chapter_title": "XOR With Short or Predictable Keys",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Single-Byte XOR by Exhaustion"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Repeating-Key XOR and Column Splitting"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Finding the Key Length"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Assembling the Full Break"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Known Plaintext and the XOR Detection Signature"
+        }
+      ]
+    },
+    {
+      "chapter_index": 3,
+      "chapter_title": "Stream Modes: Keystream Reuse and Malleability",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Building CTR From One Block Call"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Fixed Nonce: Statistical Column Attack"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Crib Dragging"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Editing Ciphertext: Bit Flips and Re-encryption Oracles"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Stream-Mode Detection Signature"
+        }
+      ]
+    },
+    {
+      "chapter_index": 4,
+      "chapter_title": "AES-ECB: Determinism as a Leak",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Block Boundaries and PKCS#7 Padding"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Detecting ECB"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Byte-at-a-Time Suffix Recovery"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Cut-and-Paste Block Forgery"
+        },
+        {
+          "item_index": 5,
+          "item_title": "ECB Detection Signature"
+        }
+      ]
+    },
+    {
+      "chapter_index": 5,
+      "chapter_title": "AES-CBC: Chaining, Forgery and the Padding Oracle",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "CBC by Hand"
+        },
+        {
+          "item_index": 2,
+          "item_title": "CBC Bit Flipping"
+        },
+        {
+          "item_index": 3,
+          "item_title": "One Byte From a Validity Bit"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Full Padding Oracle Decryption"
+        },
+        {
+          "item_index": 5,
+          "item_title": "IV Misuse: When the IV Is the Key"
+        },
+        {
+          "item_index": 6,
+          "item_title": "CBC Detection Signature"
+        }
+      ]
+    },
+    {
+      "chapter_index": 6,
+      "chapter_title": "Predictable Randomness",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Brute Forcing a Time Seed"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Writing MT19937"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Untempering and Cloning"
+        },
+        {
+          "item_index": 4,
+          "item_title": "A Weak Generator as a Stream Cipher"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Weak Randomness Detection Signature"
+        }
+      ]
+    },
+    {
+      "chapter_index": 7,
+      "chapter_title": "Hashes and MACs: Extension and Leakage",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Message Padding and Chaining State"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Writing the SHA-1 Compression Loop"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Length Extension With Known Secret Length"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Unknown Secret Length"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Timing Leak in Tag Comparison"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Hash and MAC Detection Signature"
+        }
+      ]
+    },
+    {
+      "chapter_index": 8,
+      "chapter_title": "RSA Parameter Misuse",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "gcd and Modular Inverse by Table"
+        },
+        {
+          "item_index": 2,
+          "item_title": "A Toy RSA Instance End to End"
+        },
+        {
+          "item_index": 3,
+          "item_title": "Factorable Modulus"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Shared Primes Across Keys"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Small Exponent, No Wraparound"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Broadcast Attack With Three Moduli"
+        },
+        {
+          "item_index": 7,
+          "item_title": "RSA Parameter Detection Signature"
+        }
+      ]
+    },
+    {
+      "chapter_index": 9,
+      "chapter_title": "RSA Oracles, Signature Nonces and the Blind Drill",
+      "items": [
+        {
+          "item_index": 1,
+          "item_title": "Unpadded RSA Recovery Oracle"
+        },
+        {
+          "item_index": 2,
+          "item_title": "Parity Oracle by Interval Halving"
+        },
+        {
+          "item_index": 3,
+          "item_title": "DSA Signing and a Known Nonce"
+        },
+        {
+          "item_index": 4,
+          "item_title": "Repeated Nonce"
+        },
+        {
+          "item_index": 5,
+          "item_title": "Oracle and Nonce Detection Signature"
+        },
+        {
+          "item_index": 6,
+          "item_title": "Blind Drill: Unlabelled Retired Challenges"
+        }
+      ]
+    }
+  ]
+}

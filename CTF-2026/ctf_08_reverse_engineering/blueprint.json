@@ -1,0 +1,1091 @@
+{
+  "schema_version": 2,
+  "topic": "CTF 08 — Reverse Engineering",
+  "expertise_level": "novice",
+  "learning_goal": "Given an unseen binary of unknown provenance, reconstruct its behaviour — including its flag-checking logic — well enough to reimplement or bypass the check, using static and dynamic tools together, unaided.",
+  "learner_baseline_summary": "Target Expertise Level: novice\nGeneral Background: Computer Science student and software engineer (2-5 years hands-on: async HTTP services, relational schema design and SQL, containerisation/deployment). Broad conceptual map — distributed systems, storage-engine internals, network layering — plus reading-level literacy in economics, accounting, political science, and history. Procedural layer is thin: I can follow and audit expert reasoning, but I cannot write code, derive formulas, or carry a formal proof unaided, because school mathematics and science were studied passively rather than from my own initiative. Treat me as a well-read novice rebuilding production ability from worked examples; do not mistake fluency for mastery. For adversarial security specifically: I have no competitive-CTF history, no debugger or disassembler fluency, and no operated memory model — I can name paging and stack frames but have never traced a return address, found an offset, or written shellcode.\nTopic-Specific Background: Assumes CTF 01. Assumes NO assembly, no disassembler, no debugger workflow, and no C pointer debugging.\nPreferred Notation: No single preference — choose what the content demands: Python for runnable systems examples, shell transcripts for tooling, pseudocode for algorithms, LaTeX ($...$ / $$...$$) for derivations, SQL for data models. For security units prefer exact commands with observed output over prose.\nKnown Foundations: Systems vocabulary: CAP, consistency models, quorums, leader election, replication, Storage engine internals: B-tree vs LSM, write-ahead logging, query planning, Async failure handling: backpressure, idempotency, retries, queues, Network layering: packets vs streams, DNS resolution, TLS as identity + confidentiality, Algorithmic complexity intuition; divide-and-conquer; recognising dynamic programming, Relational modelling and SQL semantics: joins, indexes, normalisation, migrations, Containerisation and deployment: images, logs, stack-trace triage, HTTP request/response, cookies, headers, status codes; CRUD app authoring, Reading-level literacy in economics, accounting, political science, and history\nDo NOT Assume (teach from scratch if needed): Syntax-level code recall — I audit code but cannot write it unaided; make me produce it, never assume it, Manual derivation of formulas, Algebraic manipulation beyond rearranging a single equation, Calculus as an active tool (limits, derivatives, integrals), Probability and statistics formalism (distributions, estimators, hypothesis tests), Formal proof technique and abstraction hierarchies, Tutorial-style step-following that never requires unaided production, The OS process and memory model as an OPERATED model: stack frames, return addresses, calling conventions, syscalls as executable objects. I can name them; I have never traced or manipulated them. Re-derive from a concrete binary trace before relying on any of it., Assembly or instruction-set fluency of any kind, C-level pointer debugging (gdb, core dumps, `valgrind`), Filesystem, disk-image, or memory-image internals, Command-line forensics/RE tool fluency (Volatility, tshark, Ghidra, pwndbg), Offensive-web methodology (I have built apps, never exploited them), Firmware, MCU, UART/JTAG, or ARM/MIPS exposure, Any competitive-CTF mechanics: jeopardy scoring, flag format, triage, timeboxing, Review by re-reading. A prerequisite is 'refreshed' only when I have re-derived it from a concrete artifact and passed an unassisted production check. Passive re-reading of something I can already follow produces recall fluency, not storage strength.\nDomain [Reverse Engineering | novice]: known=none specified (No assembly, no disassembler, no debugger workflow. Decompiler output must never precede the trace.)",
+  "assumed_prerequisites": [
+    "CTF 01: jeopardy format, flag format conventions, challenge triage and timeboxing",
+    "Linux shell fluency inside a Debian 12 (bookworm) or Kali container: cd, ls, cat, pipes, redirection, exit status via echo $?",
+    "Container workflow: docker run / exec, mounting a challenge directory into a throwaway image",
+    "Reading (not writing) Python at audit level; reading stack traces and logs",
+    "Process, stack and virtual memory as NAMED vocabulary only (never operated; re-derived from traces in ch02-ch04)",
+    "Algorithmic complexity intuition (brute-force cost, search-space size)",
+    "Network and HTTP literacy (not used here beyond reading ltrace/strace output that mentions sockets)"
+  ],
+  "pretraining_gaps": [
+    "Bytes, hexadecimal and ASCII as hands-on representations (xxd, printf, Python bytes)",
+    "Bitwise operations (XOR, AND, OR, shifts, rotates) and XOR as a self-inverse operation",
+    "Fixed-width integers: wraparound, signed vs unsigned, little-endian byte order",
+    "Reading small C programs: char arrays, NUL-terminated strings, pointers as addresses, argc/argv",
+    "Unaided production of short Python solvers over bytes (ord/chr, loops, bytes.fromhex, brute-force inversion)",
+    "Everything assembly, debugger, disassembler and memory-model related is deliberately NOT pretrained here: it is built from concrete traces in ch02-ch04"
+  ],
+  "chapters": [
+    {
+      "id": "ch00",
+      "chapter_index": 0,
+      "title": "Pretraining: Bytes, Bits, Integers and a Solver You Can Write",
+      "summary": "Build the five production-level primitives (hex, bitwise ops, fixed-width integers, C string reading, Python byte-solvers) that every later flag-check inversion depends on.",
+      "is_pretraining": true,
+      "items": [
+        {
+          "id": "ch00.it01",
+          "item_index": 1,
+          "title": "Bytes, Hex and ASCII by Hand",
+          "knowledge_type": "procedural",
+          "prerequisites": [],
+          "concepts_introduced": [
+            "Byte as 8 bits written as two hex digits",
+            "ASCII table lookup (printable range, flag chars)",
+            "xxd / printf / Python bytes as three views of one value"
+          ],
+          "target_mental_model": "Given a hex dump line, the learner converts bytes to characters and back without a table, and predicts xxd output for a 6-character string before running it. Environment: Debian 12, xxd (vim-common) and python3.11 from apt, observed output pasted. Timebox 40 min; re-triage if still converting by hand after 10 min (switch to Python and return later).",
+          "likely_misconceptions": [
+            "Hex is a different 'kind' of data from text rather than a notation for the same bytes",
+            "Failed path: reading 0x31 as the number 31 instead of the character '1' (killed by xxd -r round trip)"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it02",
+          "item_index": 2,
+          "title": "Bitwise Operations and the XOR Involution",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "AND / OR / XOR truth tables applied bytewise",
+            "Shifts and rotates as multiply/divide by 2 plus wrap",
+            "XOR is its own inverse (a ^ k ^ k == a)"
+          ],
+          "target_mental_model": "The learner computes 0x41 ^ 0x20, 0xF0 >> 4 and an 8-bit rotate on paper, then verifies in Python, and states how to recover a plaintext byte given ciphertext and key. Production check: write a one-line Python function that XOR-decodes a byte string with a repeating key, unaided. Timebox 45 min; re-triage if the production check fails twice.",
+          "likely_misconceptions": [
+            "XOR 'encrypts' so it must be hard to reverse",
+            "Failed path: treating a rotate as a shift and losing the high bits (killed by a round-trip test on 0x81)"
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it03",
+          "item_index": 3,
+          "title": "Fixed-Width Integers and Little-Endian Layout",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch00.it01",
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "Wraparound at 8/32/64 bits (mod 2^n)",
+            "Signed two's complement vs unsigned interpretation",
+            "Little-endian: least significant byte at the lowest address"
+          ],
+          "target_mental_model": "Given 0xDEADBEEF stored at an address, the learner writes the four bytes in memory order, predicts what 0xFFFFFFFF + 1 becomes in 32 bits, and reads 0xFFFFFFFE as -2. Verified with python3 struct.pack('<I', ...) and xxd. Timebox 45 min; re-triage if endianness is still guessed rather than derived after 3 examples.",
+          "likely_misconceptions": [
+            "Memory shows bytes in the same order a human writes the number",
+            "Failed path: expecting integer overflow to raise an error, as in Python (killed by C program output)"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it04",
+          "item_index": 4,
+          "title": "Reading a Small C Program: Strings, Pointers, argv",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch00.it01",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "char array with NUL terminator as a string",
+            "Pointer as an address (a number) and p[i] as address arithmetic",
+            "argc/argv as the program's input channel"
+          ],
+          "target_mental_model": "The learner predicts the output of a 20-line C program using strlen, a loop over argv[1] and a compare, and draws the byte layout of the string including the 0x00. The toy source is authored purely as a ground-truth oracle for later traces (declared as such, not a challenge artifact). Env: Debian 12, gcc 12.2, observed output pasted. Timebox 60 min; re-triage if pointer arithmetic is still opaque after drawing 2 memory diagrams.",
+          "likely_misconceptions": [
+            "A C string knows its own length",
+            "Failed path: believing a pointer holds the string rather than its address (killed by printing the pointer value vs *p)"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it05",
+          "item_index": 5,
+          "title": "Writing a Byte-Level Solver in Python, Unaided",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it02",
+            "ch00.it03",
+            "ch00.it04"
+          ],
+          "concepts_introduced": [
+            "Iterating bytes with ord/chr and bytes.fromhex",
+            "Inverting a per-byte transform by writing the inverse function",
+            "Brute force over a 1-byte keyspace with a validity predicate"
+          ],
+          "target_mental_model": "Given a hidden transform f(b) = ((b ^ k) + c) & 0xFF and a target byte list, the learner writes a solver from a blank file and recovers the input; they also write the brute-force fallback and compare the two. Production, not following: no template is given. Timebox 60 min; re-triage if no running solver after 25 min, then show only the signature, not the body.",
+          "likely_misconceptions": [
+            "If I can read the solver I can write it",
+            "Failed path: forgetting & 0xFF so Python's unbounded ints never wrap (killed by a mismatch against the C oracle)"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch00.it03",
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch01",
+      "chapter_index": 1,
+      "title": "First Contact: Identify, Interrogate, Triage",
+      "summary": "Learn what can be learned about an unknown binary in ten minutes without disassembling anything, and learn where that approach stops working.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch01.it01",
+          "item_index": 1,
+          "title": "Build-Your-Own Target: gcc, ELF and Exit Status",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it04"
+          ],
+          "concepts_introduced": [
+            "Compile and link pipeline (source to object to ELF executable)",
+            "Exit status as the pass/fail channel (echo $?)",
+            "Input channels: argv, stdin, file"
+          ],
+          "target_mental_model": "The learner compiles a 15-line flag-checker with gcc -O0 -g, runs it with right and wrong input and observes exit codes and messages, so every later technique has a ground-truth source to check against. The paired retired target is introduced in the next unit. Env: Debian 12, gcc 12.2. Timebox 30 min; re-triage if gcc errors persist after 10 min (use the supplied pinned Dockerfile).",
+          "likely_misconceptions": [
+            "A binary is 'the program' rather than one compiled rendering of it",
+            "Failed path: assuming silence means failure (killed by echo $? returning 0)"
+          ],
+          "spiral_links": [
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it02",
+          "item_index": 2,
+          "title": "Artifact Identification: file, hashes and the Triage Fork",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it01"
+          ],
+          "concepts_introduced": [
+            "Magic bytes and the file command (ELF vs PE vs script vs bytecode)",
+            "Stripped vs not stripped, statically vs dynamically linked",
+            "Triage fork: which toolchain does this artifact select"
+          ],
+          "target_mental_model": "The learner runs file and sha256sum on five mixed artifacts (ELF, stripped ELF, Python .pyc, Java .class, PE) and states for each the next tool and the alternatives rejected. Candidate artifact (pin and verify in archive at build): a retired picoCTF Reverse Engineering binary such as picoCTF 2022 'Bbbbloat'. Timebox 20 min; re-triage if file output is not understood after 10 min.",
+          "likely_misconceptions": [
+            "The file extension tells you the type",
+            "Failed path: running an unknown binary on the host machine (rejected: always use a throwaway container; killed by sandbox policy)"
+          ],
+          "spiral_links": [
+            "ch01.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it03",
+          "item_index": 3,
+          "title": "strings, ltrace and strace: Black-Box Interrogation",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "strings -n and what it can and cannot see",
+            "ltrace as a library-call oracle (strcmp arguments in the clear)",
+            "strace as the syscall view (read, write, openat, ptrace)"
+          ],
+          "target_mental_model": "The learner predicts which of strings, ltrace or strace will reveal the expected-password comparison for each of three binaries, then runs all three and records the observed output. Env: Debian 12, binutils 2.40, ltrace 0.7.3, strace from apt. Timebox 30 min; re-triage if no new information after all three tools, which means the check is not a plain library compare.",
+          "likely_misconceptions": [
+            "strings will always find the flag if it is in the binary",
+            "Failed path: believing a decoy string near the prompt is the secret (killed by ltrace showing a different strcmp argument)"
+          ],
+          "spiral_links": [
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it04",
+          "item_index": 4,
+          "title": "Sections, Symbols and Where Constants Live",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it02",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            ".text / .rodata / .data / .bss as code, read-only data, initialised data, zeroed data",
+            "Symbol table and what stripping removes",
+            "readelf -S and objdump -s to locate and dump a constant"
+          ],
+          "target_mental_model": "The learner locates a hard-coded byte array in .rodata or .data with readelf and objdump -s, reads it in little-endian order, and explains why strings missed it (non-printable or interleaved bytes). Env: Debian 12, binutils 2.40. Timebox 40 min; re-triage if the array cannot be found after 15 min (suspect it is built at runtime, ch08.it02).",
+          "likely_misconceptions": [
+            "Code and data are separate files rather than regions of one ELF",
+            "Failed path: assuming a stripped binary has no function boundaries at all (killed by observing the entry point and call targets)"
+          ],
+          "spiral_links": [
+            "ch00.it03",
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch02",
+      "chapter_index": 2,
+      "title": "The Debugger as Microscope: Operating the Machine",
+      "summary": "Run a real program under gdb, one instruction at a time, until registers, addresses and the instruction pointer are things the learner has observed rather than named.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch02.it01",
+          "item_index": 1,
+          "title": "gdb Mechanics: Break, Run, Step, Inspect",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it01",
+            "ch01.it04"
+          ],
+          "concepts_introduced": [
+            "Breakpoints (break main, break *ADDR) and run/continue",
+            "stepi vs nexti vs finish",
+            "info registers and the register as a named 64-bit box"
+          ],
+          "target_mental_model": "The learner opens the toy binary and a retired challenge in plain gdb, sets a break, single-steps three instructions and records which register values changed. Env: Debian 12, gdb 13.1 (pwndbg/GEF are optional free add-ons, labelled optional, never required). Candidate artifact (pin and verify): picoCTF 2019 'GDB Test Drive'. Timebox 60 min; re-triage if stuck on tool syntax after 20 min (use the supplied command cheat transcript).",
+          "likely_misconceptions": [
+            "The debugger executes a 'simulation' of the program",
+            "Failed path: using next (source-level) on a stripped binary and seeing no lines (killed by switching to stepi)"
+          ],
+          "spiral_links": [
+            "ch01.it01",
+            "ch01.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it02",
+          "item_index": 2,
+          "title": "Examining Memory: x/ Formats, Endianness and the Load Base",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it01",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "x/s, x/8xb, x/4gx as three lenses on the same bytes",
+            "Little-endian observed in a live dump",
+            "PIE and ASLR: why addresses differ run to run (info proc mappings)"
+          ],
+          "target_mental_model": "The learner dumps the same 16 bytes as bytes, words and a string, reconciles them against ch00.it03, and computes a runtime address as load base plus file offset, then confirms it by re-running with ASLR on and off. Env: gdb 13.1 default (ASLR disabled under gdb) vs a native run, observed output side by side. Timebox 50 min; re-triage if the base arithmetic disagrees with gdb twice (recheck PIE flag from file).",
+          "likely_misconceptions": [
+            "Addresses in a disassembly listing are the addresses at runtime",
+            "Failed path: hard-coding an absolute address from one gdb run into a script (killed by a native run under ASLR)"
+          ],
+          "spiral_links": [
+            "ch00.it03",
+            "ch01.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it03",
+          "item_index": 3,
+          "title": "An Instruction Is Bytes: rip, Opcodes and Disassembly as Lookup",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch02.it01",
+            "ch02.it02"
+          ],
+          "concepts_introduced": [
+            "rip as the address of the next instruction to execute",
+            "Instruction encoding: x/6xb vs x/3i on the same address",
+            "Disassembly as a decoding step that can be wrong at misaligned addresses"
+          ],
+          "target_mental_model": "For a 3-instruction function the learner lists the raw bytes, matches each instruction to its bytes with objdump -d, and predicts how rip advances (by instruction length, not by 1). Then demonstrates a misaligned disassembly start producing garbage. Env: Debian 12, objdump 2.40, gdb 13.1. Timebox 45 min; re-triage if lengths are not predictable after 3 instructions (use objdump -d as the answer key, then retry on a new function).",
+          "likely_misconceptions": [
+            "rip increments by one each step",
+            "Failed path: trusting a disassembly that started mid-instruction (killed by re-disassembling from a symbol boundary)"
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch02.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch03",
+      "chapter_index": 3,
+      "title": "Reading x86-64 as State Transitions",
+      "summary": "Treat each instruction as a before/after change to registers, flags and memory, and learn to read short loops and branches by annotated trace, not by lookup table.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch03.it01",
+          "item_index": 1,
+          "title": "Data Movement: mov, movzx, lea and Memory Operands",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it03"
+          ],
+          "concepts_introduced": [
+            "Intel syntax operand order (destination first); set disassembly-flavor intel",
+            "[base + index*scale + disp] as address arithmetic",
+            "mov (load/store) vs lea (compute address only)"
+          ],
+          "target_mental_model": "Given a 6-line trace with register values before and after each line, the learner annotates every line ('rax := byte at rdi+rcx') and predicts register contents after the next step before stepping. Candidate artifact (pin and verify): picoCTF 2019 'asm1'/'asm2' style x86 snippets; the annotated gdb trace comes first and is never replaced by decompiled output. Timebox 60 min; re-triage if more than two lines are misread, then re-trace with stepi and info registers after each line.",
+          "likely_misconceptions": [
+            "lea reads memory the way mov does",
+            "Failed path: reading AT&T-syntax output with Intel operand order (killed by a swapped-source/destination prediction mismatch)"
+          ],
+          "spiral_links": [
+            "ch02.it02",
+            "ch02.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it02",
+          "item_index": 2,
+          "title": "Arithmetic, Bitwise Instructions and the Flags They Set",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it01",
+            "ch00.it02",
+            "ch00.it03"
+          ],
+          "concepts_introduced": [
+            "add/sub/xor/and/shl/imul as register state changes",
+            "ZF, SF, CF set as side effects (info registers eflags)",
+            "xor reg, reg zeroing idiom and sub-register names (eax inside rax)"
+          ],
+          "target_mental_model": "The learner traces a 5-instruction per-byte transform, predicts rax and the flags after each line, and recognises the transform from ch00.it05 in assembly form. Writing to eax zero-extends into rax, observed in gdb. Timebox 60 min; re-triage if flag predictions are wrong more than twice (re-derive from ch00.it03 wraparound).",
+          "likely_misconceptions": [
+            "Flags are stored results of 'questions' rather than side effects of the previous arithmetic instruction",
+            "Failed path: assuming mov al leaves the upper bits cleared (killed by the observed rax value)"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch00.it03",
+            "ch03.it01"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch03.it03",
+          "item_index": 3,
+          "title": "Compare, Branch and the Loop Back-Edge",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it02"
+          ],
+          "concepts_introduced": [
+            "cmp/test followed by jz/jnz/jl/jg: the flag-to-branch pair",
+            "A loop is a backward jump with a counter and an exit condition",
+            "Signed vs unsigned jump families (jl vs jb)"
+          ],
+          "target_mental_model": "The learner annotates a byte-by-byte compare loop line by line, labels the counter, the pointer, the exit condition and the failure exit, then writes the equivalent C or Python from the trace alone. Candidate artifact (pin and verify): picoCTF 2019 'asm2' loop variant. Timebox 75 min; re-triage if the loop exit condition is not identified after 20 min (set a breakpoint on the jump and watch the flag).",
+          "likely_misconceptions": [
+            "A jump 'decides' based on the previous line's value rather than the flags register",
+            "Failed path: reading jl as unsigned (killed by a negative value that takes the opposite branch)"
+          ],
+          "spiral_links": [
+            "ch03.it02",
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch04",
+      "chapter_index": 4,
+      "title": "Stack, Calls and Calling Convention — Derived from a Live Trace",
+      "summary": "Rebuild the call stack as an operated model by watching rsp, return addresses and argument registers change across a real call, then trace a complete flag check end to end.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch04.it01",
+          "item_index": 1,
+          "title": "push, pop, call, ret: Watching the Return Address Move",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch03.it03",
+            "ch02.it02"
+          ],
+          "concepts_introduced": [
+            "rsp and the downward-growing stack (observed, not told)",
+            "call pushes the return address; ret pops it into rip",
+            "x/4gx $rsp as the stack view"
+          ],
+          "target_mental_model": "Across a call to a 3-instruction function, the learner writes a before/after table of rsp, the top stack slot and rip, predicts them, then confirms in gdb and finds the return address inside main. Env: Debian 12, gdb 13.1. Timebox 60 min; re-triage if rsp deltas are mispredicted twice (re-trace push alone first).",
+          "likely_misconceptions": [
+            "The CPU knows about 'stack frames' as a structure",
+            "Failed path: believing the stack grows toward higher addresses (killed by rsp decreasing after push)"
+          ],
+          "spiral_links": [
+            "ch02.it02",
+            "ch03.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it02",
+          "item_index": 2,
+          "title": "Frames: Prologue, Epilogue and Locals at Negative Offsets",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it01"
+          ],
+          "concepts_introduced": [
+            "push rbp; mov rbp, rsp; sub rsp, N as frame setup",
+            "Local variables as [rbp - offset] slots",
+            "-O0 vs -O2: frame pointer omission and why offsets then hang off rsp"
+          ],
+          "target_mental_model": "The learner maps each local in a 12-line C function to its [rbp-0x..] slot by tracing, then does the same for the -O2 build and explains what changed. Env: Debian 12, gcc 12.2 with -O0 and -O2 builds of the same source, observed disassembly. Timebox 60 min; re-triage if slot mapping fails after 20 min (annotate only the stores first).",
+          "likely_misconceptions": [
+            "Locals are named things in the binary",
+            "Failed path: expecting rbp-based frames in an optimised binary (killed by reading the -O2 trace)"
+          ],
+          "spiral_links": [
+            "ch04.it01",
+            "ch03.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it03",
+          "item_index": 3,
+          "title": "System V AMD64 Calling Convention: Who Holds the Arguments",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch04.it02"
+          ],
+          "concepts_introduced": [
+            "Integer arguments in rdi, rsi, rdx, rcx, r8, r9; return value in rax",
+            "Breaking before a call to read its arguments (x/s $rdi, x/s $rsi)",
+            "Caller-saved vs callee-saved registers as who must preserve what"
+          ],
+          "target_mental_model": "At a breakpoint on a call to strcmp or memcmp, the learner reads both arguments from registers, predicts rax after the call from the compare result, and then re-derives the same two arguments from ltrace output to link the techniques. Env: Debian 12, gdb 13.1, ltrace 0.7.3. Timebox 60 min; re-triage if the argument registers are recalled rather than derived (re-derive from a 3-argument call trace).",
+          "likely_misconceptions": [
+            "Arguments are always pushed on the stack",
+            "Failed path: breaking after the call prologue changed rdi (killed by re-breaking at the call instruction)"
+          ],
+          "spiral_links": [
+            "ch04.it01",
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it04",
+          "item_index": 4,
+          "title": "Tracing a Complete Flag Check from Input to Verdict",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch04.it03",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "Input acquisition in the trace (fgets/scanf/read and where the buffer lands)",
+            "The verdict branch: finding the instruction that separates success from failure",
+            "Annotated trace as the primary artifact; pseudo-code is derived from it"
+          ],
+          "target_mental_model": "For a small retired binary the learner produces a fully annotated gdb trace from read to exit, marks the decisive branch, and states the accepted input. Candidate artifact (pin and verify): picoCTF 2022 'Bbbbloat' (integer comparison) and 'Easy as GDB' (per-byte compare). Timebox 90 min; re-triage if no decisive branch is found after 30 min (break on the failure string's xref in ch05.it03 and work backward).",
+          "likely_misconceptions": [
+            "The check lives in main",
+            "Failed path: following the first compare seen, which was a length check or an anti-tamper compare (killed by the unchanged exit status)"
+          ],
+          "spiral_links": [
+            "ch03.it03",
+            "ch04.it03",
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 4
+        }
+      ]
+    },
+    {
+      "id": "ch05",
+      "chapter_index": 5,
+      "title": "Static Analysis: The Disassembler and Decompiler as Accelerators",
+      "summary": "Use Ghidra to compress what a trace already taught, treating decompiler output as a hypothesis to verify against registers, never as the source of truth.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch05.it01",
+          "item_index": 1,
+          "title": "Ghidra Orientation: Import, Analyse, Navigate",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it04"
+          ],
+          "concepts_introduced": [
+            "Project, import and auto-analysis in Ghidra (free, Apache-2.0; needs JDK 17+, pin 11.x at build)",
+            "Listing, Symbol Tree, Defined Strings, Function Graph",
+            "Cross-references (xrefs) as the navigation primitive"
+          ],
+          "target_mental_model": "The learner imports a binary already traced in ch04.it04, finds the same decisive branch in the Listing view within 10 minutes, and matches Ghidra's addresses to gdb's via the load-base arithmetic from ch02.it02. Free equivalents if Ghidra is unavailable: radare2 or Cutter (labelled as free alternatives). Timebox 60 min; re-triage if the import or the JDK setup fails after 20 min (use the supplied pinned container).",
+          "likely_misconceptions": [
+            "Ghidra output is the binary's source",
+            "Failed path: renaming a function based on its decompiled look without checking the trace (killed by a mismatch against the gdb run)"
+          ],
+          "spiral_links": [
+            "ch04.it04",
+            "ch02.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it02",
+          "item_index": 2,
+          "title": "Finding main in a Stripped Binary",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it01",
+            "ch04.it03"
+          ],
+          "concepts_introduced": [
+            "_start and the first argument to __libc_start_main (rdi = address of main)",
+            "Recovering function boundaries without symbols",
+            "Naming and retyping from observed behaviour"
+          ],
+          "target_mental_model": "On a stripped ELF the learner reads the entry point, identifies main as the rdi argument at the __libc_start_main call by tracing it in gdb first, then repeats it in Ghidra. Candidate artifact (pin and verify): a stripped retired picoCTF/CSAW-era crackme from the archive. Timebox 40 min; re-triage if main is not located after 15 min (break at the entry point and run to the first call).",
+          "likely_misconceptions": [
+            "Without symbols there is no way to know where the program begins",
+            "Failed path: treating _start as the program logic (killed by observing it only sets up registers and calls libc)"
+          ],
+          "spiral_links": [
+            "ch04.it03",
+            "ch05.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it03",
+          "item_index": 3,
+          "title": "Backward Slicing from the Failure String",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it02",
+            "ch04.it04"
+          ],
+          "concepts_introduced": [
+            "Basic blocks and the control-flow graph",
+            "Xref from a message string to its printing block, then up to the deciding branch",
+            "Data-flow back from the compare operands to the input buffer"
+          ],
+          "target_mental_model": "Starting from 'Wrong' in Defined Strings, the learner follows xrefs to the branch, then follows both compare operands backward to input, producing a four-line summary of the check, then confirms with a gdb breakpoint at the branch. Timebox 45 min; re-triage if the xref list is empty (string built at runtime, go to ch08.it02) or if the slice passes through an indirect call.",
+          "likely_misconceptions": [
+            "Reading the whole program top to bottom is the efficient way to find a check",
+            "Failed path: slicing from a different error string (killed by it appearing on a second, unrelated path)"
+          ],
+          "spiral_links": [
+            "ch04.it04",
+            "ch05.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it04",
+          "item_index": 4,
+          "title": "Decompiler as Hypothesis Generator: Where It Lies",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch05.it03",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "Reading pseudo-C only after the annotated trace exists",
+            "Typical decompiler errors: wrong types and sizes, merged or split variables, lost sign information",
+            "Compiler idioms: jump tables, inlined string ops, magic-number division, stack canary"
+          ],
+          "target_mental_model": "For a binary already traced, the learner lists three places where the decompiled loop diverges from the trace, fixes the types, and confirms the corrected pseudo-code by re-running with a known input. They also recognise a division-by-constant idiom and a canary check as noise, not logic. Timebox 60 min; re-triage if the decompiled and traced behaviours disagree and the cause is not found in 20 min (trust the trace).",
+          "likely_misconceptions": [
+            "Decompiler output is ground truth",
+            "Failed path: taking an int-typed variable that is really an unsigned char (killed by a value above 127 in the trace)"
+          ],
+          "spiral_links": [
+            "ch03.it02",
+            "ch03.it03",
+            "ch05.it03"
+          ],
+          "estimated_wm_chunks": 4
+        }
+      ]
+    },
+    {
+      "id": "ch06",
+      "chapter_index": 6,
+      "title": "Dynamic Analysis Toolkit: Watch, Patch, Script",
+      "summary": "Combine breakpoints, watchpoints, patches and scripted debugging to extract or bypass a check when reading alone is too slow.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch06.it01",
+          "item_index": 1,
+          "title": "Targeted Breakpoints and Watchpoints",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it04",
+            "ch05.it03"
+          ],
+          "concepts_introduced": [
+            "Conditional breakpoints (break *ADDR if $rax == 0x41)",
+            "Hardware watchpoints (watch *(char*)ADDR) to find who touches the input buffer",
+            "catch syscall read / write to anchor on I/O"
+          ],
+          "target_mental_model": "The learner plants a watchpoint on the input buffer and discovers which instruction first reads each byte, identifying the check loop without any static analysis. Env: Debian 12, gdb 13.1 (hardware watchpoints may need a privileged container; the software fallback is labelled and slow). Timebox 50 min; re-triage if the watchpoint never fires within 15 min (wrong buffer address, re-read via ch02.it02).",
+          "likely_misconceptions": [
+            "Breakpoints must be placed on instructions you already understand",
+            "Failed path: watching the pointer variable instead of the buffer it points to (killed by no hit)"
+          ],
+          "spiral_links": [
+            "ch04.it04",
+            "ch05.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it02",
+          "item_index": 2,
+          "title": "Bypass vs Understanding: Patching and Hooking",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch06.it01",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "In-debugger patches (set $eflags / set $rip / set {char}ADDR = V)",
+            "On-disk byte patch: flip jz to jnz and verify with objdump",
+            "LD_PRELOAD shim to override strcmp (a shared library you write and compile)"
+          ],
+          "target_mental_model": "The learner makes the same binary accept a wrong password three ways and states what each yields: the flag may exist only as the decoded correct input, so a bypass can skip the output that holds it. Timebox 60 min; re-triage if the patched binary segfaults (wrong instruction length; recheck ch02.it03).",
+          "likely_misconceptions": [
+            "Bypassing the check is equivalent to solving the challenge",
+            "Failed path: patching only the display branch while the flag is derived from the correct input (killed by garbage flag output)"
+          ],
+          "spiral_links": [
+            "ch02.it03",
+            "ch03.it03",
+            "ch06.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it03",
+          "item_index": 3,
+          "title": "Scripted Debugging and the Instruction-Count Oracle",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch06.it01",
+            "ch00.it05"
+          ],
+          "concepts_introduced": [
+            "gdb -batch -x script and the gdb Python API for automated runs",
+            "Side-channel oracle: instructions executed grows with the correct prefix length",
+            "Per-position brute force driven by the oracle"
+          ],
+          "target_mental_model": "For a char-by-char early-exit checker, the learner writes a script (from a blank file) that counts instructions for each candidate byte at each position and recovers the input; they state why it fails against a constant-time compare. Env: Debian 12, gdb 13.1 with Python support, perf or valgrind noted as optional. Timebox 90 min; re-triage if counts are noisy across identical runs (ASLR or timing contamination; disable ASLR).",
+          "likely_misconceptions": [
+            "Brute force is always infeasible",
+            "Failed path: using wall-clock time as the oracle (killed by noise, replaced by instruction counts)"
+          ],
+          "spiral_links": [
+            "ch00.it05",
+            "ch06.it01",
+            "ch03.it03"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch06.it04",
+          "item_index": 4,
+          "title": "Anti-Debugging Encounters: ptrace Self-Checks and Timing",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch06.it02",
+            "ch01.it03"
+          ],
+          "concepts_introduced": [
+            "ptrace(PTRACE_TRACEME) failing under a debugger, seen in strace",
+            "Bypass by catch syscall ptrace and setting rax, or by LD_PRELOAD",
+            "Timing checks (rdtsc, clock) and why they flag single-stepping"
+          ],
+          "target_mental_model": "The learner sees the program change behaviour only under gdb, finds the ptrace call with strace, and bypasses it two ways. Candidate artifact (pin and verify): a retired crackme from the crackmes.one archive known to use ptrace. Timebox 75 min; re-triage if behaviour differs under gdb for a reason other than ptrace (compare the strace and ltrace logs first).",
+          "likely_misconceptions": [
+            "A program that behaves differently under a debugger is buggy",
+            "Failed path: single-stepping through a timing check, which always fails (killed by running to a breakpoint after the check)"
+          ],
+          "spiral_links": [
+            "ch01.it03",
+            "ch06.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch07",
+      "chapter_index": 7,
+      "title": "Recovering Check Logic and Reimplementing It",
+      "summary": "Classify what the check does to the input, invert it by hand or with a solver, and prove understanding by reimplementing it and testing against the original.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch07.it01",
+          "item_index": 1,
+          "title": "Transform-Then-Compare Checks: Invert the Per-Byte Transform",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch05.it04",
+            "ch00.it05",
+            "ch06.it01"
+          ],
+          "concepts_introduced": [
+            "Per-byte transform kinds: XOR key, add/sub constant, rotate, table lookup",
+            "Locating the expected-bytes array and the transform loop",
+            "Writing the inverse and verifying against the binary"
+          ],
+          "target_mental_model": "The learner extracts the expected array and transform from a binary, writes the inverse in Python unaided, and feeds the result to the original. Practice scaffold: the picoCTF 2019 'vault-door-N' series (Java source, retired) for transform inversion in isolation, then a native binary with the same pattern (candidate, verify at build). Timebox 90 min; re-triage if the inverse fails on one byte only (look for an off-by-one in the index or an overflow).",
+          "likely_misconceptions": [
+            "The expected array is the flag",
+            "Failed path: applying the transform to the expected array instead of inverting it (killed by the original rejecting the output)"
+          ],
+          "spiral_links": [
+            "ch00.it05",
+            "ch03.it02",
+            "ch05.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it02",
+          "item_index": 2,
+          "title": "Position-Dependent Transforms, Accumulators and Permutations",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it01"
+          ],
+          "concepts_introduced": [
+            "Index-dependent keys (b ^ i, b + i*k)",
+            "Running accumulators and rolling sums as state across the loop",
+            "Permutation or shuffle of positions and how to invert it"
+          ],
+          "target_mental_model": "The learner diagnoses which of the three patterns a loop uses from its trace (does the transform change by index, carry state, or reorder?), picks the matching inversion strategy and rejects the other two, and solves two samples. Candidate artifacts: picoCTF 2019 vault-door-3 (permutation) and vault-door-7 (bit shifts) as source-level practice, then native analogues (verify at build). Timebox 90 min; re-triage if the diagnosis is not stated after 20 min (add a trace of two inputs differing in one byte).",
+          "likely_misconceptions": [
+            "All checks can be reversed one byte at a time",
+            "Failed path: assuming independence across bytes when a rolling sum links them (killed by changing one input byte and seeing later outputs change)"
+          ],
+          "spiral_links": [
+            "ch07.it01",
+            "ch03.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it03",
+          "item_index": 3,
+          "title": "Constraint Solving with z3: Declare, Don't Derive",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch07.it02",
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "Modelling the check as constraints over BitVec variables",
+            "Solver as a tool for checks that are tedious, not impossible, to invert by hand",
+            "Limits: hashes and large nonlinear state defeat it; use a sanity check on the model"
+          ],
+          "target_mental_model": "The learner transcribes a linear-equation check from the trace into z3 constraints, gets a model, verifies it on the binary, and explains why the same approach would not work against a cryptographic hash. Env: Debian 12, python3.11, z3-solver from pip (pin the version at build). angr is named as a heavier free option and is not required. Timebox 75 min; re-triage if the solver does not return within 5 min (model too wide or a hash; fall back to hand inversion).",
+          "likely_misconceptions": [
+            "The solver replaces the need to understand the check",
+            "Failed path: modelling with unbounded Int instead of 8-bit BitVec and losing wraparound (killed by the binary rejecting the answer)"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch00.it03",
+            "ch07.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it04",
+          "item_index": 4,
+          "title": "Reimplement and Differential-Test the Check",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it03",
+            "ch07.it01"
+          ],
+          "concepts_introduced": [
+            "Reimplementation as the proof of understanding",
+            "Differential testing: compare your function with the binary on many inputs",
+            "Edge cases: length, NUL bytes, high-bit characters"
+          ],
+          "target_mental_model": "The learner writes a Python function validate(s) from scratch that agrees with the binary on 200 random inputs plus 10 edge cases, and then derives the flag from it; any disagreement is traced back to a specific instruction. Candidate artifact (pin and verify): the binary from ch04.it04 or ch07.it01. Timebox 90 min; re-triage if disagreement persists after 30 min (diff the two on a single failing input with a gdb trace).",
+          "likely_misconceptions": [
+            "If it prints the flag, my model is right",
+            "Failed path: validating only on the accepted input (killed by a random-input disagreement)"
+          ],
+          "spiral_links": [
+            "ch00.it05",
+            "ch04.it04",
+            "ch07.it01"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch08",
+      "chapter_index": 8,
+      "title": "Hostile and Non-Native Targets: Packers, Runtime Decoding, Bytecode, VMs",
+      "summary": "Recognise when the artifact hides its logic from static view and apply the same trace-first principle to packed, self-decoding, bytecode and virtualised targets.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch08.it01",
+          "item_index": 1,
+          "title": "Packed Binaries: Recognise, Unpack, Dump",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch06.it01",
+            "ch01.it04"
+          ],
+          "concepts_introduced": [
+            "Signs of packing: few imports, high-entropy section, odd section names (UPX)",
+            "upx -d for the known packer and manual unpack for the rest",
+            "Original entry point (OEP) and dumping memory after the stub has run"
+          ],
+          "target_mental_model": "The learner identifies a UPX-packed ELF from strings and section data, unpacks with upx -d (Debian package, pin version), and then unpacks a variant by running to the jump into the original code and dumping the image. Candidate artifact (pin and verify): a retired UPX-packed challenge from the picoCTF or CTFtime archive. Timebox 75 min; re-triage if the OEP is not found after 25 min (break on mprotect or mmap and look for the jump).",
+          "likely_misconceptions": [
+            "Analysing the packed file statically still reveals the logic",
+            "Failed path: disassembling the packer stub and mistaking it for the program (killed by tiny code size and decompression loop)"
+          ],
+          "spiral_links": [
+            "ch01.it04",
+            "ch06.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it02",
+          "item_index": 2,
+          "title": "Runtime-Decoded Secrets: Break After the Decode",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it01",
+            "ch06.it01"
+          ],
+          "concepts_introduced": [
+            "Secrets built or decrypted at runtime (empty xrefs, no strings)",
+            "Breakpoint after the decode loop and x/s or dump memory",
+            "Why static extraction of the encoded blob alone is insufficient"
+          ],
+          "target_mental_model": "When strings and the .rodata search come back empty, the learner finds the decode loop via ch06.it01 watchpoints, breaks after it, and reads the plaintext from memory. They also note the alternative: reimplement the decoder (ch07.it04) if running the binary is not possible. Timebox 60 min; re-triage if the decoded buffer is still garbage (wrong break position, decode is multi-stage).",
+          "likely_misconceptions": [
+            "If the flag isn't in strings output it isn't in the binary",
+            "Failed path: dumping the buffer before the decode finishes (killed by partially decoded output)"
+          ],
+          "spiral_links": [
+            "ch01.it03",
+            "ch06.it01",
+            "ch07.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it03",
+          "item_index": 3,
+          "title": "Bytecode Targets: Python, Java and .NET Under the Same Triage",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch01.it02",
+            "ch07.it01"
+          ],
+          "concepts_introduced": [
+            "Bytecode vs machine code: a VM interprets it, so the trace is of the VM's instructions",
+            "Per-runtime tools: python dis, javap and CFR or jadx, ILSpy or monodis (free)",
+            "Decompilers are far more accurate here, but tracing the logic by hand still applies"
+          ],
+          "target_mental_model": "Given a .pyc and a .class, the learner identifies each via file, disassembles with the native tool, and annotates the check as in ch03 before reading the decompiled form. Candidate artifacts (pin and verify): picoCTF 2021 'crackme-py' (Python) and a picoCTF 2019 'vault-door' class file. Timebox 60 min; re-triage if the decompiler fails on obfuscated bytecode (fall back to the disassembly listing).",
+          "likely_misconceptions": [
+            "Bytecode challenges need a different method",
+            "Failed path: trusting a decompiled .pyc whose version differs from the decompiler's (killed by error output and a mismatch with dis)"
+          ],
+          "spiral_links": [
+            "ch01.it02",
+            "ch05.it04",
+            "ch07.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch08.it04",
+          "item_index": 4,
+          "title": "Control-Flow Obfuscation and a Toy Custom VM",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch08.it02",
+            "ch05.it03",
+            "ch07.it02"
+          ],
+          "concepts_introduced": [
+            "Dispatch loop: fetch opcode, jump via table, loop back",
+            "Logging the (opcode, operand) trace to recover the program running inside",
+            "Reduction: write the VM program as a short Python function"
+          ],
+          "target_mental_model": "For a minimal stack-VM crackme the learner identifies the dispatcher, breaks on it to log opcodes and operands, converts the log into a pseudo-program and inverts it with the ch07 methods. Candidate artifact (pin and verify): a retired entry-level VM challenge from the FLARE-On archive or a CTF archive. Timebox 120 min; re-triage if the opcode table is not identified after 40 min (log every dispatch and look for repeating patterns).",
+          "likely_misconceptions": [
+            "The VM's logic must be understood from the dispatcher's code alone",
+            "Failed path: reading each handler in detail before logging the trace (killed by a 30-minute overrun with no progress)"
+          ],
+          "spiral_links": [
+            "ch05.it03",
+            "ch06.it03",
+            "ch07.it02"
+          ],
+          "estimated_wm_chunks": 4
+        }
+      ]
+    },
+    {
+      "id": "ch09",
+      "chapter_index": 9,
+      "title": "Capstone: The Unseen Binary Under a Clock",
+      "summary": "Integrate triage, tracing, static analysis and reimplementation into one unaided workflow, then audit what has decayed by re-deriving it from a fresh artifact.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch09.it01",
+          "item_index": 1,
+          "title": "The RE Triage Protocol and Timebox Rules",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch08.it04",
+            "ch06.it04",
+            "ch05.it04"
+          ],
+          "concepts_introduced": [
+            "First-10-minutes decision tree keyed on artifact signals",
+            "Per-technique stop-and-re-triage conditions",
+            "Choosing between reimplementing, bypassing and abandoning"
+          ],
+          "target_mental_model": "Given five unseen artifact summaries (file, strings, ltrace output), the learner chooses the next tool and a stop condition for each and justifies the alternatives rejected; later checked against the real outcomes from the archive. Timebox 45 min.",
+          "likely_misconceptions": [
+            "The best approach is the most powerful tool applied first",
+            "Failed path: spending 2 hours in a decompiler on a binary that ltrace solves in 30 seconds"
+          ],
+          "spiral_links": [
+            "ch01.it02",
+            "ch01.it03",
+            "ch06.it04",
+            "ch08.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch09.it02",
+          "item_index": 2,
+          "title": "Guided Capstone: Full Pipeline on a Retired Binary",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch09.it01",
+            "ch07.it04"
+          ],
+          "concepts_introduced": [
+            "End-to-end workflow: identify, interrogate, trace, slice, invert, reimplement",
+            "Keeping a running notebook of hypotheses and the evidence that killed them",
+            "Hints withheld in stages (artifact-type hint, then method hint, then answer)"
+          ],
+          "target_mental_model": "The learner solves a retired medium-difficulty binary with staged hints, logging each decision, and ends with a validate() function and the flag. Candidate artifact (pin and verify): a retired CTF binary the learner has not seen, chosen from a picoCTF or other public archive. Timebox 3 hours; re-triage at the 30-minute mark if no hypothesis about the check exists.",
+          "likely_misconceptions": [
+            "Following hints is the same as solving",
+            "Failed path: committing to a hypothesis without a test that could falsify it"
+          ],
+          "spiral_links": [
+            "ch09.it01",
+            "ch07.it04",
+            "ch05.it03"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch09.it03",
+          "item_index": 3,
+          "title": "Unaided Cold-Start on an Unseen Binary",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch09.it02"
+          ],
+          "concepts_introduced": [
+            "Unassisted end-to-end execution with no hints or tool prompts",
+            "Post-mortem: where time went and which technique was chosen wrongly",
+            "Evidence-based write-up of the check's behaviour"
+          ],
+          "target_mental_model": "The learner meets a retired, previously unseen binary, produces a working reimplementation or bypass within the timebox, and files a post-mortem naming the wrong hypotheses and the evidence that killed them. Candidate artifact (pin and verify): held-out retired challenge from a different archive than ch09.it02. Timebox 3 hours; hard stop at 3 hours, with the post-mortem written either way.",
+          "likely_misconceptions": [
+            "Not finishing means the method failed",
+            "Failed path: skipping triage because the file looked familiar"
+          ],
+          "spiral_links": [
+            "ch09.it01",
+            "ch09.it02"
+          ],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch09.it04",
+          "item_index": 4,
+          "title": "Spiral Audit: Re-Derive the Stack and Calling Convention Unaided",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch09.it03"
+          ],
+          "concepts_introduced": [
+            "Refresh by re-derivation from a new trace, not by re-reading",
+            "Unassisted production check on call/ret, frame layout and argument registers",
+            "Targeted repair of the weakest earlier unit"
+          ],
+          "target_mental_model": "On a fresh small binary, with no notes, the learner produces the stack-and-registers table for one call (rsp, return address, rdi/rsi, rax) from their own gdb session and annotates the instructions; any gap routes back to ch04.it01-ch04.it03 or ch03 units. Timebox 90 min; re-triage if more than one prediction is wrong (return to the named unit and repeat it on a new binary).",
+          "likely_misconceptions": [
+            "I can still do this because I can follow my old notes",
+            "Failed path: recalling the argument register order and not noticing the wrong frame offset (killed by gdb values)"
+          ],
+          "spiral_links": [
+            "ch04.it01",
+            "ch04.it02",
+            "ch04.it03",
+            "ch03.it01"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    }
+  ]
+}

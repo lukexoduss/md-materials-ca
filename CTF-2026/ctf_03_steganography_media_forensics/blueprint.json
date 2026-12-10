@@ -1,0 +1,990 @@
+{
+  "schema_version": 2,
+  "topic": "CTF 03 — Steganography & Media Forensics",
+  "expertise_level": "novice",
+  "learning_goal": "Given any media file, run a bounded detection sweep in a fixed order and justify why each step is included, then extract hidden payloads from images, audio, or documents without trying tools at random.",
+  "learner_baseline_summary": "Target Expertise Level: novice\nGeneral Background: Computer Science student and software engineer (2-5 years hands-on: async HTTP services, relational schema design and SQL, containerisation/deployment). Broad conceptual map — distributed systems, storage-engine internals, network layering — plus reading-level literacy in economics, accounting, political science, and history. Procedural layer is thin: I can follow and audit expert reasoning, but I cannot write code, derive formulas, or carry a formal proof unaided, because school mathematics and science were studied passively rather than from my own initiative. Treat me as a well-read novice rebuilding production ability from worked examples; do not mistake fluency for mastery. For adversarial security specifically: I have no competitive-CTF history, no debugger or disassembler fluency, and no operated memory model — I can name paging and stack frames but have never traced a return address, found an offset, or written shellcode.\nTopic-Specific Background: Assumes CTF 01 (format archaeology, compression layers). Assumes no image or audio signal-processing background; knows only that images are pixel grids and audio is sampled amplitude.\nPreferred Notation: No single preference — choose what the content demands: Python for runnable systems examples, shell transcripts for tooling, pseudocode for algorithms, LaTeX ($...$ / $$...$$) for derivations, SQL for data models. For security units prefer exact commands with observed output over prose.\nKnown Foundations: Systems vocabulary: CAP, consistency models, quorums, leader election, replication, Storage engine internals: B-tree vs LSM, write-ahead logging, query planning, Async failure handling: backpressure, idempotency, retries, queues, Network layering: packets vs streams, DNS resolution, TLS as identity + confidentiality, Algorithmic complexity intuition; divide-and-conquer; recognising dynamic programming, Relational modelling and SQL semantics: joins, indexes, normalisation, migrations, Containerisation and deployment: images, logs, stack-trace triage, HTTP request/response, cookies, headers, status codes; CRUD app authoring, Reading-level literacy in economics, accounting, political science, and history\nDo NOT Assume (teach from scratch if needed): Syntax-level code recall — I audit code but cannot write it unaided; make me produce it, never assume it, Manual derivation of formulas, Algebraic manipulation beyond rearranging a single equation, Calculus as an active tool (limits, derivatives, integrals), Probability and statistics formalism (distributions, estimators, hypothesis tests), Formal proof technique and abstraction hierarchies, Tutorial-style step-following that never requires unaided production, The OS process and memory model as an OPERATED model: stack frames, return addresses, calling conventions, syscalls as executable objects. I can name them; I have never traced or manipulated them. Re-derive from a concrete binary trace before relying on any of it., Assembly or instruction-set fluency of any kind, C-level pointer debugging (gdb, core dumps, `valgrind`), Filesystem, disk-image, or memory-image internals, Command-line forensics/RE tool fluency (Volatility, tshark, Ghidra, pwndbg), Offensive-web methodology (I have built apps, never exploited them), Firmware, MCU, UART/JTAG, or ARM/MIPS exposure, Any competitive-CTF mechanics: jeopardy scoring, flag format, triage, timeboxing, Review by re-reading. A prerequisite is 'refreshed' only when I have re-derived it from a concrete artifact and passed an unassisted production check. Passive re-reading of something I can already follow produces recall fluency, not storage strength.\nDomain [Steganography | novice]: known=Images are pixel grids; audio is sampled amplitude (No LSB, DCT, or container-format exposure. Detection order matters more than tool count.)\nDomain [Digital Forensics | novice]: known=none specified (Zero exposure to filesystem internals, memory images, or artifact timelines. Every claim must be paired with the artifact that supports it and the artifact that would falsify it.)",
+  "assumed_prerequisites": [
+    "CTF01: magic bytes and file signature identification",
+    "CTF01: compression layers (gzip, zip, tar) and unwrapping nested archives",
+    "Images are pixel grids",
+    "Audio is sampled amplitude over time",
+    "Python audit-level reading (can follow, not yet write)",
+    "Shell and container basics (docker run, pipes, redirects, exit codes)",
+    "Hexadecimal and byte-level reading of a hexdump"
+  ],
+  "pretraining_gaps": [
+    "Reproducible, evidence-safe forensic lab (pinned Debian/Kali container, hashed read-only evidence, command-and-output transcripts)",
+    "Bitwise operations and bit planes as a produced skill, not a recognised one",
+    "Reading binary headers with explicit offsets, endianness, and length-prefixed records",
+    "Entropy and observed-vs-expected counting without formal statistics",
+    "Frequency-domain intuition: sampling rate, sine decomposition, spectrogram axes",
+    "Hypothesis ledger and timeboxing with a supporting and a falsifying artifact per claim"
+  ],
+  "chapters": [
+    {
+      "id": "ch00",
+      "chapter_index": 0,
+      "title": "Pretraining: Lab, Bits, Headers, Entropy, Frequency, Ledger",
+      "summary": "Build the minimum procedural substrate (safe lab, bit manipulation, header parsing, entropy, frequency intuition, triage discipline) that every later sweep step relies on.",
+      "is_pretraining": true,
+      "items": [
+        {
+          "id": "ch00.it01",
+          "item_index": 1,
+          "title": "Evidence-Safe Forensic Lab",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "Shell and container basics (docker run, pipes, redirects, exit codes)"
+          ],
+          "concepts_introduced": [
+            "Pinned Debian/Kali base image with versioned package installs",
+            "Read-only evidence mount with sha256 before and after",
+            "Command-and-output transcript as the unit of record"
+          ],
+          "target_mental_model": "Learner builds the container from a pinned base image, mounts a sample read-only, and proves by hash that analysis never modified it. Each transcript records image tag, package versions, command, and observed output. Free-tool equivalents are labelled where a tool is licensed. Timebox: 25 min. Stop and re-triage if the build is not working after 10 min (check mirror and network settings before changing tools).",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a read-only tool cannot change the evidence. Killed by: a tool that writes sidecar files or auto-repairs, shown by a hash mismatch.",
+            "Package names and versions behave identically across distros and releases."
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it02",
+          "item_index": 2,
+          "title": "Bit Masks, Shifts, and Bit Planes (Produced, Not Read)",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "Images are pixel grids",
+            "Python audit-level reading (can follow, not yet write)"
+          ],
+          "concepts_introduced": [
+            "AND mask and right-shift to isolate bit k of a byte",
+            "Least- vs most-significant bit and their numeric weight",
+            "Packing bits into bytes: MSB-first vs LSB-first"
+          ],
+          "target_mental_model": "Given a byte such as 0b10110101, the learner predicts bit k by hand, then writes unaided Python that packs a list of bits into bytes in either order and passes a known-answer test. Timebox: 30 min. Stop and re-triage if the packing function still fails the known-answer test after 3 attempts: re-derive on a 2-byte case on paper first.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: flipping the LSB visibly changes a pixel. Killed by: computing the change as 1 out of 255 for an 8-bit channel.",
+            "Bit order is a universal convention rather than a parameter of the embedding tool."
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it03",
+          "item_index": 3,
+          "title": "Reading a Binary Header by Offset",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "Hexadecimal and byte-level reading of a hexdump"
+          ],
+          "concepts_introduced": [
+            "Fixed-offset fields and struct format strings",
+            "Endianness of multi-byte integers",
+            "Length-prefixed records and walking to the next record"
+          ],
+          "target_mental_model": "From a hexdump alone, the learner reads the integer fields of a real PNG header and a real WAV fmt chunk with struct.unpack. They predict the offset of the next record before running the walker, and note which format is big-endian and which little-endian. Timebox: 25 min. Stop and re-triage if the predicted next-record offset is wrong twice: recheck endianness before anything else.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: multi-byte numbers always read left to right as printed. Killed by: the same four bytes giving different values under > and < in struct.",
+            "A length field includes its own bytes and the type or CRC bytes (it counts the data only, in PNG)."
+          ],
+          "spiral_links": [
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it04",
+          "item_index": 4,
+          "title": "Entropy and Observed-vs-Expected Counting",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "Hexadecimal and byte-level reading of a hexdump",
+            "Python audit-level reading (can follow, not yet write)"
+          ],
+          "concepts_introduced": [
+            "Byte-frequency histogram",
+            "Shannon entropy in bits per byte, computed by provided code and interpreted by the learner",
+            "Baseline vs observed comparison with a stated threshold"
+          ],
+          "target_mental_model": "Learner predicts the entropy ordering of plain text, a zip, a PNG, and /dev/urandom bytes, then confirms with provided code and records the observed numbers (text is far below 8 bits per byte; compressed and random data sit near 8). They state the threshold used and the artifact that would falsify the call. Timebox: 20 min. Stop and re-triage if the ordering prediction is wrong: the model of compression is the problem, not the tool.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: high entropy means an encrypted payload. Killed by: PNG IDAT and ZIP data being high entropy by design.",
+            "Entropy is a property of the file as a whole rather than of a region at an offset."
+          ],
+          "spiral_links": [
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it05",
+          "item_index": 5,
+          "title": "Frequency Intuition: Sampling, Sines, Spectrograms",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "Audio is sampled amplitude over time"
+          ],
+          "concepts_introduced": [
+            "Sampling rate and the Nyquist ceiling (highest representable frequency is half the rate)",
+            "A signal as a sum of sine waves, which is what an FFT reports",
+            "Spectrogram axes: time, frequency, brightness as energy"
+          ],
+          "target_mental_model": "Learner synthesises a two-tone signal in provided code, predicts where two horizontal lines will appear on its spectrogram, then confirms. They can state why a 44.1 kHz file cannot hold 30 kHz content. No calculus is used. Timebox: 30 min. Stop and re-triage if the predicted line positions are off by more than a factor of 2: recheck the axis units.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a spectrogram is an image stored in the file. Killed by: changing the window size and watching the picture change, since it is computed.",
+            "A higher sampling rate means louder or clearer audio rather than a higher frequency ceiling."
+          ],
+          "spiral_links": [
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it06",
+          "item_index": 6,
+          "title": "Hypothesis Ledger and Timebox Discipline",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "Hypothesis ledger: claim, supporting artifact, falsifying artifact",
+            "Timebox and stop-and-re-triage trigger",
+            "Payload plausibility check (magic bytes, printable ratio, flag shape)"
+          ],
+          "target_mental_model": "Learner keeps a ledger in which every entry names the artifact that would confirm the claim and the artifact that would refute it, with a timebox set before the step runs. A step with no stated reason is rejected. Timebox: 20 min to set up the ledger template. Stop and re-triage if two consecutive ledger rows have no falsifier.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: any tool output is evidence. Killed by: a tool that prints plausible-looking bytes from the wrong parse offset.",
+            "Running more tools is more thorough than running fewer, better-ordered ones."
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch01",
+      "chapter_index": 1,
+      "title": "The Fixed Sweep: Ordering by Information Gain per Second",
+      "summary": "Replace tool roulette with a cost-and-yield ordering of first-pass probes, each with a stated reason and a null-result rule.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch01.it01",
+          "item_index": 1,
+          "title": "Why Roulette Fails: Cost/Yield Ordering",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch00.it06"
+          ],
+          "concepts_introduced": [
+            "Information gain per second as the ordering criterion",
+            "Cost/yield table of first-pass probes",
+            "Roulette signature: a tool run with no stated reason"
+          ],
+          "target_mental_model": "Given eight probes with measured wall-clock cost and what each can rule out, the learner orders them and writes a one-line reason per probe. They predict that cheap broad probes (file, sha256, size, strings) precede costly narrow ones (wordlist attacks). Timebox: 25 min. Stop and re-triage if any ordering row lacks a stated reason.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: run the most powerful tool first. Killed by: a 2-second file call ruling out a type mismatch that a long wordlist attack would never reveal.",
+            "Order does not matter if every tool is eventually run."
+          ],
+          "spiral_links": [
+            "ch00.it06"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it02",
+          "item_index": 2,
+          "title": "Tier 0: Identity, Metadata, and Strings",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "CTF01: magic bytes and file signature identification",
+            "ch00.it01",
+            "ch01.it01"
+          ],
+          "concepts_introduced": [
+            "Type-vs-extension mismatch via file and magic bytes",
+            "Metadata carriers (EXIF, ID3, XMP, document properties) read with exiftool",
+            "strings with minimum length and encoding flags (including UTF-16LE)"
+          ],
+          "target_mental_model": "On a retired archived sample, the learner runs file, sha256sum, exiftool, and strings in that order, each with a written reason. They state which result would send them to the next tier and which would not. Timebox: 10 min. Stop and re-triage if all three outputs are empty or consistent: move to Tier 1 and do not linger.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: empty exiftool output means no metadata. Killed by: strings finding text in a region exiftool does not parse.",
+            "The file extension reports the true type."
+          ],
+          "spiral_links": [
+            "ch01.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it03",
+          "item_index": 3,
+          "title": "Tier 1: Structure and Size Consistency",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it03",
+            "ch00.it04",
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Declared length vs actual file size",
+            "Parsed region vs unparsed remainder",
+            "Entropy-by-offset map to locate foreign regions"
+          ],
+          "target_mental_model": "Learner compares what the header says the file should be with how many bytes it actually is, then plots entropy per block to find regions that do not match the surrounding format. They name two benign explanations for each anomaly. Timebox: 15 min. Stop and re-triage if the parsed region ends exactly at file size and the entropy map is flat for the format.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a file that opens in a viewer has nothing appended. Killed by: file size exceeding the end-marker offset while the viewer renders normally.",
+            "An entropy spike is a payload. Killed by: compressed IDAT or deflate data being high entropy by design."
+          ],
+          "spiral_links": [
+            "ch00.it03",
+            "ch00.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it04",
+          "item_index": 4,
+          "title": "Reading Null Results and Choosing the Next Branch",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it03",
+            "ch00.it06"
+          ],
+          "concepts_introduced": [
+            "A null result is bounded by the probes actually run",
+            "Branch table mapping each probe result to the next step",
+            "Re-triage trigger and coverage ledger"
+          ],
+          "target_mental_model": "Learner states what a clean Tier 0 and Tier 1 does and does not exclude, lists the carriers still uncovered, and picks the next branch from a result-to-step table instead of from habit. Timebox: 15 min. Stop and re-triage if the coverage ledger has no uncovered carriers listed: that is a sign it was not filled in honestly.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a clean first pass means there is no steganography. Killed by: a known sample whose payload sits in pixel LSBs and passes Tier 0 and Tier 1 cleanly.",
+            "The most unusual-looking result must be on the flag path."
+          ],
+          "spiral_links": [
+            "ch01.it01",
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch02",
+      "chapter_index": 2,
+      "title": "Container Anatomy: Data Hidden in File Structure",
+      "summary": "Find and extract payloads that live in or after the container format (chunks, markers, trailing data, polyglots, tampered headers) rather than in pixel values.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch02.it01",
+          "item_index": 1,
+          "title": "PNG Chunks and the IEND Boundary",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it03",
+            "ch01.it03"
+          ],
+          "concepts_introduced": [
+            "Chunk = length, type, data, CRC32",
+            "IEND as the logical end of the image",
+            "Ancillary text chunks (tEXt, zTXt, iTXt) as carriers"
+          ],
+          "target_mental_model": "Learner writes a chunk walker that lists every chunk, its offset, and whether its CRC verifies, then uses it on a retired archived PNG. They predict where trailing bytes start by adding up chunk lengths. Timebox: 30 min. Stop and re-triage if the walker's total length matches file size and no ancillary chunk contains non-trivial text.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: bytes after IEND are ignored and therefore garbage. Killed by: decoding the trailing bytes and finding a valid archive header.",
+            "strings finds all text chunks. Killed by: a zTXt payload that is deflate-compressed and invisible to strings."
+          ],
+          "spiral_links": [
+            "ch00.it03",
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it02",
+          "item_index": 2,
+          "title": "JPEG Marker Segments and the EOI Trap",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it03",
+            "ch02.it01"
+          ],
+          "concepts_introduced": [
+            "Marker segments (FFxx plus length) and the entropy-coded scan",
+            "EOI (FFD9) as the logical end of the image",
+            "APPn and COM segments, including the EXIF thumbnail, as carriers"
+          ],
+          "target_mental_model": "Learner walks a JPEG marker by marker, identifies the real EOI by structure rather than by first byte-match, and spots when an EXIF thumbnail carries its own SOI and EOI pair. Timebox: 25 min. Stop and re-triage if the structure-derived end equals file size and no APPn or COM segment holds readable data.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: the first FFD9 in the file is the end. Killed by: an embedded EXIF thumbnail having its own SOI and EOI before the main image ends.",
+            "Only the COM segment can hold comments or hidden data."
+          ],
+          "spiral_links": [
+            "ch02.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it03",
+          "item_index": 3,
+          "title": "Polyglots: ZIP Read From the End",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "CTF01: compression layers (gzip, zip, tar) and unwrapping nested archives",
+            "ch02.it01",
+            "ch02.it02"
+          ],
+          "concepts_introduced": [
+            "ZIP read from the end via the End-of-Central-Directory record",
+            "Offsets that remain usable when a prefix is prepended",
+            "Polyglot: one file valid in two formats"
+          ],
+          "target_mental_model": "Learner explains why an image with an archive concatenated after it still lists and extracts with standard archive tools, and locates the EOCD record by hand. They predict the tool's behaviour (listing succeeds, perhaps with a warning) before running it. Timebox: 20 min. Stop and re-triage if no EOCD signature is found in the last 64 KiB.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: an image cannot also be an archive. Killed by: unzip -l succeeding on an image-plus-zip concatenation.",
+            "The image prefix must be stripped before the archive can be read."
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch02.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it04",
+          "item_index": 4,
+          "title": "Carving by Offset and Validating by Re-parse",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it03",
+            "ch01.it03"
+          ],
+          "concepts_introduced": [
+            "Carving by explicit byte offsets (dd skip/count)",
+            "Validation by full re-parse, not by signature hit",
+            "Signature false positives inside compressed data"
+          ],
+          "target_mental_model": "Learner carves a region by computing offset and length from the structure walk, then validates it by parsing the result. They also run a signature scanner and reject at least one hit by showing it sits inside a deflate stream. Timebox: 20 min. Stop and re-triage if two carve attempts both fail to parse: recheck the offset derivation, not the tool.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a scanner hit means an embedded file exists. Killed by: carving the hit and failing to parse it.",
+            "If a carved file opens, its boundaries are correct (a truncated or over-long carve can still open)."
+          ],
+          "spiral_links": [
+            "ch02.it03",
+            "ch01.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it05",
+          "item_index": 5,
+          "title": "Tampered Headers: IHDR Dimensions and CRC Repair",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it03",
+            "ch02.it01"
+          ],
+          "concepts_introduced": [
+            "IHDR dimensions vs decompressed IDAT byte count",
+            "CRC32 as a tamper-evidence check and how to recompute it",
+            "Repair-then-verify loop with a stated stopping rule"
+          ],
+          "target_mental_model": "Learner derives the expected decompressed size from width, height, bit depth, and colour type, compares it to the actual IDAT output, and finds the tampered field. They recompute the CRC and confirm the image now renders more of its content. Timebox: 25 min. Stop and re-triage if no dimension combination matches the decompressed size.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a CRC error means the file is corrupt beyond use. Killed by: recomputing the CRC after fixing the field and seeing the image decode.",
+            "A blank region at the bottom of a rendered image means there is no more data."
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch03",
+      "chapter_index": 3,
+      "title": "Image Pixel Domain: LSB in Lossless Carriers",
+      "summary": "Extract, detect, and bound the search for payloads hidden in pixel values of lossless images, with parameters made explicit instead of guessed.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch03.it01",
+          "item_index": 1,
+          "title": "LSB Embedding Mechanics and a Self-Written Extractor",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it02",
+            "ch02.it01",
+            "Images are pixel grids"
+          ],
+          "concepts_introduced": [
+            "LSB plane per colour channel (R, G, B, A)",
+            "Scan order and channel order as extractor parameters",
+            "Payload framing: length header, terminator, or fixed size"
+          ],
+          "target_mental_model": "Learner writes, unaided, an extractor that reads the LSBs of a chosen channel in row-major order and reassembles bytes. They first pass a known-answer test on their own self-embedded PNG, then apply it to a retired archived challenge image. Timebox: 40 min. Stop and re-triage if the known-answer test fails after 3 attempts: debug on a 2x2 image.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: LSB stego can be spotted by looking at the image. Killed by: a before/after diff showing at most a +-1 change per channel.",
+            "There is one canonical extraction order (channel order, scan order, and bit order are all parameters)."
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch02.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it02",
+          "item_index": 2,
+          "title": "Bit-Plane Inspection",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it01"
+          ],
+          "concepts_introduced": [
+            "Bit-plane image per channel",
+            "Structured vs noise-like plane, including a noisy prefix region as the signature of sequential embedding",
+            "Free equivalents: Stegsolve (free Java tool) or a Pillow script"
+          ],
+          "target_mental_model": "Learner renders planes 0 to 7 for each channel, then predicts which plane would show a sequentially embedded payload (noise confined to a leading region) versus ordinary sensor noise. They name the artifact that would falsify the payload reading. Timebox: 15 min. Stop and re-triage if no plane shows a structured or region-limited anomaly.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a noisy LSB plane means a payload. Killed by: an untouched camera photo whose plane 0 is also noisy.",
+            "Only plane 0 can hold data; payloads in 2 LSBs show in planes 0 and 1."
+          ],
+          "spiral_links": [
+            "ch03.it01",
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it03",
+          "item_index": 3,
+          "title": "Statistical Detection of LSB Replacement",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it04",
+            "ch03.it01"
+          ],
+          "concepts_introduced": [
+            "Pairs-of-values equalisation after LSB replacement",
+            "Expected-vs-observed counts scored with a chi-square statistic (provided code, learner interprets)",
+            "False positives from compressed, noisy, or dithered sources"
+          ],
+          "target_mental_model": "Learner runs a provided detector on a clean image, an image they embedded themselves, and a noisy photo, and explains each score without formal hypothesis-test machinery. They state when a low score does not rule out a short payload. Timebox: 15 min. Stop and re-triage if the detector is inconclusive on the first 10% of pixels and on the full image.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a strong detector score proves a payload exists. Killed by: a high score on a dithered, untouched image.",
+            "A low score means the image is clean (short payloads evade detection)."
+          ],
+          "spiral_links": [
+            "ch00.it04",
+            "ch03.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it04",
+          "item_index": 4,
+          "title": "Bounded Parameter Search with a Plausibility Oracle",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it01",
+            "ch03.it02",
+            "ch00.it06"
+          ],
+          "concepts_introduced": [
+            "Bounded parameter grid (channels, 1-2 bits per channel, bit order, scan order)",
+            "Plausibility oracle: magic bytes or printable-byte ratio",
+            "Own extractor vs zsteg as a free equivalent, and when each wins"
+          ],
+          "target_mental_model": "Learner enumerates the parameter grid, counts its size before running it, and applies an oracle to each output. They explain why a bounded grid replaces trying tools until something prints text. Timebox: 20 min. Stop and re-triage when the grid is exhausted with no oracle hit.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: try every tool until one prints text. Killed by: the grid size showing which combinations were never tried.",
+            "No output from the extractor means no payload (it may only mean a wrong parameter)."
+          ],
+          "spiral_links": [
+            "ch03.it01",
+            "ch03.it02",
+            "ch00.it06"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it05",
+          "item_index": 5,
+          "title": "Palette and Alpha Carriers",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch03.it01",
+            "ch02.it01"
+          ],
+          "concepts_introduced": [
+            "Palette index order vs displayed colour in indexed PNG and GIF",
+            "Alpha values in fully transparent pixels",
+            "Indexed vs truecolour as a carrier-class decision"
+          ],
+          "target_mental_model": "Learner distinguishes carriers that live in index values and alpha from carriers in RGB, and extracts the alpha channel and index stream separately. They state which carrier class a file's colour type excludes. Timebox: 20 min. Stop and re-triage if alpha is constant and the palette has no duplicate-looking entries.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: fully transparent pixels carry no information. Killed by: dumping alpha-zero pixels and finding non-constant colour or index values.",
+            "Two identical-looking palette colours are the same entry."
+          ],
+          "spiral_links": [
+            "ch03.it01",
+            "ch02.it01"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch04",
+      "chapter_index": 4,
+      "title": "JPEG and the Lossy Domain",
+      "summary": "Understand why pixel-LSB methods fail on JPEG, recognise coefficient-domain embedding, and run passphrase-gated extraction within a timebox.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch04.it01",
+          "item_index": 1,
+          "title": "Why Pixel LSB Does Not Survive JPEG",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch00.it05",
+            "ch03.it01"
+          ],
+          "concepts_introduced": [
+            "8x8 block DCT as per-block frequency content",
+            "Quantisation as lossy rounding that destroys pixel LSBs",
+            "Quantised coefficient as the surviving carrier"
+          ],
+          "target_mental_model": "Learner predicts that a pixel-LSB payload will not survive a JPEG round trip, then confirms the extractor output turns to noise after recompression. They name the coefficient as the layer that does survive. Timebox: 25 min. Stop and re-triage if the round-trip experiment does not corrupt the payload: recheck that the encoder actually recompressed.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: converting PNG to JPEG and back preserves an LSB payload. Killed by: the extractor returning garbage after the round trip.",
+            "JPEG is just PNG with a smaller file."
+          ],
+          "spiral_links": [
+            "ch00.it05",
+            "ch03.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it02",
+          "item_index": 2,
+          "title": "Coefficient-Domain Embedding Families and Their Signals",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch04.it01",
+            "ch03.it03"
+          ],
+          "concepts_introduced": [
+            "Coefficient-domain families (JSteg, OutGuess, F5, steghide)",
+            "Coefficient histogram anomalies around 0 and +-1",
+            "Detection limits for short payloads"
+          ],
+          "target_mental_model": "Learner inspects coefficient histograms for a clean JPEG and an embedded one, names which anomaly distinguishes each family, and states why pixel-domain chi-square does not apply. Timebox: 20 min. Stop and re-triage if histograms show no anomaly: fall through to the passphrase-gated probe rather than conclude clean.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a pixel-domain chi-square test finds JPEG coefficient stego. Killed by: a pixel-domain score on a known stego JPEG matching its clean twin.",
+            "No histogram anomaly means no payload."
+          ],
+          "spiral_links": [
+            "ch04.it01",
+            "ch03.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it03",
+          "item_index": 3,
+          "title": "Passphrase-Gated Extraction Within a Timebox",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it02",
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Empty and context-derived passphrases first (title, metadata, strings, filename)",
+            "Bounded wordlist attack with a timebox (stegseek, free)",
+            "Success check by the extracted file's header"
+          ],
+          "target_mental_model": "Learner tries the empty passphrase and passphrases harvested from challenge context before any wordlist, then runs a wordlist with a pre-set time limit. They validate success by magic bytes rather than by tool exit code. Timebox: 15 min of wordlist time. Stop and re-triage when the wordlist is exhausted or time expires.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a failed steghide attempt means no payload. Killed by: a context-derived passphrase succeeding after the failure.",
+            "Run the largest wordlist first (cost grows long before gain does)."
+          ],
+          "spiral_links": [
+            "ch01.it01",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it04",
+          "item_index": 4,
+          "title": "Error Level Analysis: What It Can and Cannot Tell You",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch04.it01",
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Recompression error as the quantity ELA visualises",
+            "ELA detects edits, not hidden payloads",
+            "EXIF thumbnail vs main-image mismatch as separate evidence"
+          ],
+          "target_mental_model": "Learner reads an ELA image of a spliced photo and of an untouched one and states what each does and does not support. They pair every ELA claim with the artifact that would falsify it. Timebox: 10 min. Stop and re-triage if ELA is uniform: do not conclude the image is unedited, only that ELA found nothing.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a bright ELA region marks hidden data. Killed by: an embedded-payload JPEG showing no ELA anomaly while a spliced one does.",
+            "A uniform ELA result proves the image is unedited."
+          ],
+          "spiral_links": [
+            "ch04.it01",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch05",
+      "chapter_index": 5,
+      "title": "Audio Carriers: Structure, Spectrogram, Samples, Signals",
+      "summary": "Apply recognition-first probing to audio files, from container structure to spectrogram reading to sample-level and encoded-signal payloads.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch05.it01",
+          "item_index": 1,
+          "title": "WAV/RIFF Structure and Sample Encoding",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it03",
+            "ch02.it01",
+            "Audio is sampled amplitude over time"
+          ],
+          "concepts_introduced": [
+            "RIFF chunk list (fmt, data, LIST) and chunk-length walk",
+            "PCM sample width, channel count, and interleaving",
+            "data-chunk length vs file size (trailing or unlisted chunks)"
+          ],
+          "target_mental_model": "Learner walks a WAV's chunk list with their own parser, derives duration from the fmt and data fields, and checks it against file size. They know chunks are padded to even length. Timebox: 25 min. Stop and re-triage if the walk accounts for every byte and no LIST chunk contains readable data.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a WAV is raw samples starting after a fixed 44-byte header. Killed by: a file with a LIST chunk before data shifting the sample start.",
+            "Chunk lengths never need padding (odd-length chunks are padded to even)."
+          ],
+          "spiral_links": [
+            "ch02.it01",
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it02",
+          "item_index": 2,
+          "title": "Reading a Spectrogram",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it05",
+            "ch05.it01"
+          ],
+          "concepts_introduced": [
+            "Window size trade-off between time and frequency resolution",
+            "Linear vs log frequency axis and near-Nyquist bands",
+            "Image-in-spectrogram recognition vs ordinary content"
+          ],
+          "target_mental_model": "Learner renders spectrograms at three window sizes and two frequency ranges (using sox, Sonic Visualiser, or Audacity, all free) and decides what is structured versus ordinary content. They state the cost of each extra rendering. Timebox: 10 min. Stop and re-triage if three window sizes and two frequency ranges show no structured shape.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: default spectrogram settings show everything. Killed by: a structure that appears only at a narrower window or above 16 kHz.",
+            "A hidden picture is stored in the file as pixels (it is computed from samples)."
+          ],
+          "spiral_links": [
+            "ch00.it05",
+            "ch05.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it03",
+          "item_index": 3,
+          "title": "Sample-LSB, Channel Difference, and Playback Transforms",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it01",
+            "ch05.it01"
+          ],
+          "concepts_introduced": [
+            "Sample-domain LSB extraction (16-bit little-endian, interleaved by channel)",
+            "Stereo difference (L minus R) and phase-inversion cancellation",
+            "Playback transforms: reverse and speed or rate change"
+          ],
+          "target_mental_model": "Learner adapts the image LSB extractor to 16-bit interleaved samples, computes L minus R, and tries reversal, each with a stated reason tied to a prior probe's result. Timebox: 25 min. Stop and re-triage if the sample-LSB stream fails the plausibility oracle and the channel difference is not near silence.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: the image extraction order carries over unchanged to audio. Killed by: garbage output until byte order and channel interleave are corrected.",
+            "A payload must be audible to be present."
+          ],
+          "spiral_links": [
+            "ch03.it01",
+            "ch05.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it04",
+          "item_index": 4,
+          "title": "Encoded Signals: DTMF, Morse, and SSTV",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch05.it02"
+          ],
+          "concepts_introduced": [
+            "DTMF dual-tone pairs",
+            "On-off keying and Morse timing",
+            "SSTV line-scan structure recognisable in a spectrogram"
+          ],
+          "target_mental_model": "Learner recognises each encoding from its spectrogram signature before choosing a decoder (recognition before recall), then decodes with a free tool such as multimon-ng for DTMF. Decoders needing an audio loopback are labelled as environment-limited, with a file-based free alternative. Timebox: 20 min. Stop and re-triage if the pattern matches none of the three signatures.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: beeps and hum are noise. Killed by: a spectrogram showing paired tones at DTMF frequencies.",
+            "A decoder must be chosen first and the signal fitted to it."
+          ],
+          "spiral_links": [
+            "ch05.it02",
+            "ch00.it05"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch06",
+      "chapter_index": 6,
+      "title": "Documents: PDF, OOXML, and Text-Level Hiding",
+      "summary": "Inspect document formats statically for revisions, invisible content, and embedded parts, and decode whitespace and Unicode channels in plain text.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch06.it01",
+          "item_index": 1,
+          "title": "PDF Object Model and Incremental Updates",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch00.it03",
+            "CTF01: compression layers (gzip, zip, tar) and unwrapping nested archives"
+          ],
+          "concepts_introduced": [
+            "Indirect objects and the cross-reference table",
+            "Incremental update: new objects appended after an earlier %%EOF",
+            "Streams and filters (FlateDecode)"
+          ],
+          "target_mental_model": "Learner finds every %%EOF and xref in a retired archived PDF, decompresses a stream by hand, and states how many revisions the file contains. Timebox: 25 min. Stop and re-triage if there is exactly one %%EOF and all streams decode to ordinary page content.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a PDF has exactly one %%EOF. Killed by: grep -c on an incrementally updated file returning more than one.",
+            "Text that cannot be selected is not in the file."
+          ],
+          "spiral_links": [
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it02",
+          "item_index": 2,
+          "title": "Hidden Content in PDFs: Revisions, Invisible Text, Attachments",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch06.it01",
+            "ch02.it04"
+          ],
+          "concepts_introduced": [
+            "Prior revisions recovered by truncating at an earlier %%EOF",
+            "Invisible text vs rendered text (extracted vs visible)",
+            "Embedded files and JavaScript inspected statically, never executed"
+          ],
+          "target_mental_model": "Learner truncates at each %%EOF, diffs the revisions, compares extracted text with rendered text, and lists embedded file streams using qpdf and pdf-parser (free). Timebox: 25 min. Stop and re-triage if revisions are identical and extracted text equals rendered text.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: pdftotext output equals what the reader sees. Killed by: white-on-white text appearing in extraction but not in the render.",
+            "Deleted objects are gone from the file (earlier revisions still hold them)."
+          ],
+          "spiral_links": [
+            "ch06.it01",
+            "ch02.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it03",
+          "item_index": 3,
+          "title": "OOXML Documents as ZIP of Parts",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch02.it03",
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "OOXML as a ZIP of XML parts",
+            "Hidden runs, comments, tracked changes, and document properties",
+            "Orphaned or embedded parts and unreferenced media"
+          ],
+          "target_mental_model": "Learner unzips a docx or xlsx, lists parts, and compares referenced parts with what is actually in the archive. They search the XML for hidden-text flags and comments. Timebox: 20 min. Stop and re-triage if every part is referenced and no hidden-run flag or comment is found.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a docx holds nothing beyond its visible text. Killed by: an unreferenced media file in the archive listing.",
+            "The archive listing shows only parts the document uses."
+          ],
+          "spiral_links": [
+            "ch02.it03",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it04",
+          "item_index": 4,
+          "title": "Whitespace and Zero-Width Unicode Channels",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it02",
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Whitespace encodings (trailing space and tab as bits)",
+            "Zero-width and homoglyph Unicode characters",
+            "Revealing invisible characters before decoding (cat -A, hexdump, Python ord)"
+          ],
+          "target_mental_model": "Learner makes invisible characters visible first, then maps the observed symbols to bits and reassembles bytes with their own code. They do not guess a decoder before seeing the characters. Timebox: 20 min. Stop and re-triage if cat -A and a code-point dump show only ordinary characters.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: two visually identical strings are identical. Killed by: a code-point dump showing different zero-width characters.",
+            "Steganography requires a binary file."
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch07",
+      "chapter_index": 7,
+      "title": "Integrated Sweep: Dispatch, Recursion, and Unaided Production",
+      "summary": "Compose the bounded sweep as a written decision table, run it on unseen retired material under a clock, and prove the extractors can be rebuilt without assistance.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch07.it01",
+          "item_index": 1,
+          "title": "Writing the Fixed Sweep Table",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it01",
+            "ch01.it04",
+            "ch02.it04",
+            "ch03.it04",
+            "ch04.it03",
+            "ch05.it02",
+            "ch06.it02"
+          ],
+          "concepts_introduced": [
+            "Sweep table columns: trigger, reason, rejected alternatives, timebox, stop condition",
+            "Ordering by gain per second across media types",
+            "Reason stated before each tool runs"
+          ],
+          "target_mental_model": "Learner produces their own sweep table from memory of the earlier chapters and defends the position of each row against at least one rejected alternative. Timebox: 40 min. Stop and re-triage if any row has no stop condition or no reason.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: one universal order works for every media type. Killed by: the cost and yield of a spectrogram probe being irrelevant for a PDF.",
+            "A longer sweep is a better sweep."
+          ],
+          "spiral_links": [
+            "ch01.it01",
+            "ch01.it04",
+            "ch04.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it02",
+          "item_index": 2,
+          "title": "Branch Dispatch and Nested Carriers",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it01",
+            "CTF01: compression layers (gzip, zip, tar) and unwrapping nested archives"
+          ],
+          "concepts_introduced": [
+            "Branch selection by container type and lossy/lossless flag",
+            "Payload-as-carrier recursion with a depth cap",
+            "Loop detection by hashing each extracted artifact"
+          ],
+          "target_mental_model": "Learner dispatches an input to the image, audio, or document branch and treats an extracted payload as a new input to the same sweep, with a depth cap and a hash set to prevent loops. Timebox: 30 min. Stop and re-triage at the depth cap or on any repeated hash.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: the first payload found is the flag. Killed by: an extracted file that is itself a carrier with a second layer.",
+            "Recursion needs no limit if each step makes progress."
+          ],
+          "spiral_links": [
+            "ch07.it01",
+            "ch02.it04"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it03",
+          "item_index": 3,
+          "title": "Timed Unassisted Sweep on Retired Material",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it02"
+          ],
+          "concepts_introduced": [
+            "Timed unassisted full sweep on a retired archived challenge",
+            "Decision-record write-up with supporting and falsifying artifact per claim",
+            "Post-mortem comparing predicted and actual gain per second"
+          ],
+          "target_mental_model": "Learner runs the sweep within a fixed cap on a retired challenge they have not seen, writes up each step with its reason, artifact, and falsifier, then marks which steps wasted time. Timebox: 45 min for the run plus 20 min for the write-up. Stop and re-triage at each tier's own timebox, and write the null result honestly if nothing is found.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: a successful flag extraction means the process was sound. Killed by: the post-mortem showing steps run without a stated reason.",
+            "A write-up lists what worked and omits dead ends."
+          ],
+          "spiral_links": [
+            "ch07.it02",
+            "ch00.it06"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it04",
+          "item_index": 4,
+          "title": "Unaided Production Check: Rebuild the Extractors",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it03"
+          ],
+          "concepts_introduced": [
+            "Unaided extractors from a blank file (LSB, PNG chunk walker, WAV header parser)",
+            "Known-answer self-test before use on real evidence",
+            "Re-derivation from an artifact rather than re-reading as the refresh criterion"
+          ],
+          "target_mental_model": "Learner rebuilds the LSB extractor, the PNG chunk walker, and the WAV header parser from a blank file with no reference, each passing a known-answer test. A prerequisite counts as refreshed only after this production check passes. Timebox: 60 min total. Stop and re-triage on any extractor that fails its known-answer test twice: return to its source unit and re-derive from a concrete artifact.",
+          "likely_misconceptions": [
+            "Wrong hypothesis: being able to follow my earlier code means I can write it. Killed by: the blank-file attempt stalling at the first struct format string.",
+            "Re-reading the unit is the same as refreshing it."
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch02.it01",
+            "ch03.it01",
+            "ch05.it01"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    }
+  ]
+}

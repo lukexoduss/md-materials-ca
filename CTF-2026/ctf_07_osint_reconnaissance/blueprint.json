@@ -1,0 +1,676 @@
+{
+  "schema_version": 2,
+  "topic": "CTF 07 — OSINT & Reconnaissance",
+  "expertise_level": "novice",
+  "learning_goal": "Given a target persona or artifact and a question, produce a corroborated answer with two independent sources, state confidence, and name what would overturn it — within a stated timebox.",
+  "learner_baseline_summary": "Target Expertise Level: novice\nGeneral Background: Computer Science student and software engineer (2-5 years hands-on: async HTTP services, relational schema design and SQL, containerisation/deployment). Broad conceptual map — distributed systems, storage-engine internals, network layering — plus reading-level literacy in economics, accounting, political science, and history. Procedural layer is thin: I can follow and audit expert reasoning, but I cannot write code, derive formulas, or carry a formal proof unaided, because school mathematics and science were studied passively rather than from my own initiative. Treat me as a well-read novice rebuilding production ability from worked examples; do not mistake fluency for mastery. For adversarial security specifically: I have no competitive-CTF history, no debugger or disassembler fluency, and no operated memory model — I can name paging and stack frames but have never traced a return address, found an offset, or written shellcode.\nTopic-Specific Background: Assumes nothing technical beyond CTF 00's triage discipline. Deliberately low element-interactivity: this is the consolidation topic between heavy technical blocks.\nPreferred Notation: No single preference — choose what the content demands: Python for runnable systems examples, shell transcripts for tooling, pseudocode for algorithms, LaTeX ($...$ / $$...$$) for derivations, SQL for data models. For security units prefer exact commands with observed output over prose.\nKnown Foundations: Systems vocabulary: CAP, consistency models, quorums, leader election, replication, Storage engine internals: B-tree vs LSM, write-ahead logging, query planning, Async failure handling: backpressure, idempotency, retries, queues, Network layering: packets vs streams, DNS resolution, TLS as identity + confidentiality, Algorithmic complexity intuition; divide-and-conquer; recognising dynamic programming, Relational modelling and SQL semantics: joins, indexes, normalisation, migrations, Containerisation and deployment: images, logs, stack-trace triage, HTTP request/response, cookies, headers, status codes; CRUD app authoring, Reading-level literacy in economics, accounting, political science, and history\nDo NOT Assume (teach from scratch if needed): Syntax-level code recall — I audit code but cannot write it unaided; make me produce it, never assume it, Manual derivation of formulas, Algebraic manipulation beyond rearranging a single equation, Calculus as an active tool (limits, derivatives, integrals), Probability and statistics formalism (distributions, estimators, hypothesis tests), Formal proof technique and abstraction hierarchies, Tutorial-style step-following that never requires unaided production, The OS process and memory model as an OPERATED model: stack frames, return addresses, calling conventions, syscalls as executable objects. I can name them; I have never traced or manipulated them. Re-derive from a concrete binary trace before relying on any of it., Assembly or instruction-set fluency of any kind, C-level pointer debugging (gdb, core dumps, `valgrind`), Filesystem, disk-image, or memory-image internals, Command-line forensics/RE tool fluency (Volatility, tshark, Ghidra, pwndbg), Offensive-web methodology (I have built apps, never exploited them), Firmware, MCU, UART/JTAG, or ARM/MIPS exposure, Any competitive-CTF mechanics: jeopardy scoring, flag format, triage, timeboxing, Review by re-reading. A prerequisite is 'refreshed' only when I have re-derived it from a concrete artifact and passed an unassisted production check. Passive re-reading of something I can already follow produces recall fluency, not storage strength.\nDomain [OSINT | novice]: known=none specified (No structured investigation method. Verification discipline is the core skill, not source lists.)",
+  "assumed_prerequisites": [
+    "CTF 00 triage discipline: timeboxing, stop-and-re-triage, and reading a challenge prompt for the answer it wants",
+    "DNS resolution (records, resolvers, authoritative servers)",
+    "TLS as identity plus confidentiality (certificates as identity claims)",
+    "HTTP request/response, headers, status codes",
+    "Running commands in a disposable Debian/Kali container and reading stdout/stderr and logs",
+    "Reading-level literacy in political science, history, and accounting (to read registry and procurement records)"
+  ],
+  "pretraining_gaps": [
+    "Legal and ethical boundary of collection: Philippine Data Privacy Act (RA 10173) concepts, passive vs active collection, and CTF scope (retired challenges and fictional or consenting personas only)",
+    "Structured investigation record: a claim/source/retrieval-time ledger with explicit claim-status labels",
+    "Collection hygiene: an isolated, reproducible environment that never contacts or alerts the target"
+  ],
+  "chapters": [
+    {
+      "id": "ch00",
+      "chapter_index": 0,
+      "title": "Rules, Ledger, Lab",
+      "summary": "Before collecting anything, the learner knows what is permitted to touch, how every claim is recorded, and where collection runs.",
+      "is_pretraining": true,
+      "items": [
+        {
+          "id": "ch00.it01",
+          "item_index": 1,
+          "title": "The Data Privacy Act boundary and passive collection",
+          "knowledge_type": "mixed",
+          "prerequisites": [],
+          "concepts_introduced": [
+            "Personal vs sensitive personal information (RA 10173)",
+            "Lawful, proportionate, purpose-bound processing",
+            "Passive vs active collection",
+            "CTF scope: retired challenges and fictional or consenting personas only"
+          ],
+          "target_mental_model": "Given a proposed collection step, the learner can classify it as passive or active, name the Data Privacy Act concept it touches, and decide in-scope or out-of-scope for a retired CTF. The unit states it is not legal advice.",
+          "likely_misconceptions": [
+            "Anything publicly visible is free to collect and use for any purpose",
+            "A CTF framing makes any real private person a fair target"
+          ],
+          "spiral_links": [],
+          "estimated_wm_chunks": 4
+        },
+        {
+          "id": "ch00.it02",
+          "item_index": 2,
+          "title": "The evidence ledger and claim-status labels",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "Ledger row: claim, source URL, retrieval time, capture artifact",
+            "Status labels: Confirmed / Inference / Speculation / Unverified",
+            "Capture at collection time (screenshot, saved copy, hash)"
+          ],
+          "target_mental_model": "The learner can turn any finding into a ledger row in portable Markdown, assign the correct status label from the evidence alone, and say why a row is Inference rather than Confirmed.",
+          "likely_misconceptions": [
+            "Bookmarking a URL counts as recording evidence",
+            "An Inference that feels strong has become Confirmed"
+          ],
+          "spiral_links": [
+            "ch00.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch00.it03",
+          "item_index": 3,
+          "title": "A reproducible, non-contacting collection environment",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it01",
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "Disposable Debian/Kali container with pinned tool versions",
+            "Clean browser profile with no logged-in accounts",
+            "Command transcript capture as evidence"
+          ],
+          "target_mental_model": "The learner can stand up the lab, run a command, and save the command plus its output as a ledger artifact. They can predict which actions leave a trace the target could see.",
+          "likely_misconceptions": [
+            "Private/incognito mode makes browsing anonymous",
+            "Viewing a profile from a logged-in personal account is harmless to the target"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch01",
+      "chapter_index": 1,
+      "title": "From Question to Plan",
+      "summary": "An OSINT task starts as a question with a stop condition, competing hypotheses, and a time budget, never as a list of sites.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch01.it01",
+          "item_index": 1,
+          "title": "Decomposing a question into answerable sub-questions",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "Answerable question (observable answer form)",
+            "Sub-question tree",
+            "Stop condition"
+          ],
+          "target_mental_model": "Given a challenge prompt, the learner can write the exact answer form and split it into sub-questions. Each sub-question has a stated observable that would answer it.",
+          "likely_misconceptions": [
+            "Begin by choosing tools or sites, then see what turns up",
+            "A broader question yields a better investigation"
+          ],
+          "spiral_links": [
+            "ch00.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it02",
+          "item_index": 2,
+          "title": "Competing hypotheses and overturn conditions",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch01.it01"
+          ],
+          "concepts_introduced": [
+            "Competing hypotheses",
+            "Diagnostic evidence (distinguishes hypotheses, not merely consistent with one)",
+            "Overturn condition"
+          ],
+          "target_mental_model": "For a sub-question, the learner can list at least two hypotheses and pick the observation that separates them. They can write what finding would overturn the leading one.",
+          "likely_misconceptions": [
+            "Collect support for the first plausible guess",
+            "More consistent evidence adds up to proof"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch01.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch01.it03",
+          "item_index": 3,
+          "title": "Timeboxes, re-triage triggers, and answer formats",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it01",
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Per-sub-question time budget",
+            "Stop-and-re-triage trigger",
+            "Mapping a finding to the requested answer or flag format"
+          ],
+          "target_mental_model": "The learner can budget a stated timebox across sub-questions, name the observable that forces a re-triage, and convert a finding into the requested answer string without losing the ledger trail.",
+          "likely_misconceptions": [
+            "A rabbit hole is worth continuing when I feel close",
+            "Once I have a flag-shaped string, the task is done"
+          ],
+          "spiral_links": [
+            "ch01.it01",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch02",
+      "chapter_index": 2,
+      "title": "Search Craft and Archives",
+      "summary": "Search queries are tests of a hypothesis, and archived pages are dated captures, not proof of authorship.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch02.it01",
+          "item_index": 1,
+          "title": "Search operators written from the artifact",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Quoted-phrase, site:, filetype:, intitle: operators",
+            "Query as a hypothesis test",
+            "Engine disagreement on the same query"
+          ],
+          "target_mental_model": "From a quoted phrase or name on an artifact, the learner can write a query that would discriminate between two hypotheses. They can also say why a different engine returning different results is expected.",
+          "likely_misconceptions": [
+            "No results means the thing does not exist",
+            "Page-one rank signals reliability"
+          ],
+          "spiral_links": [
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch02.it02",
+          "item_index": 2,
+          "title": "Web archives and what a capture can and cannot show",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch02.it01",
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "Capture timestamp vs publication date",
+            "Snapshot gaps and exclusions",
+            "An archived page shows existence at a time, not authorship"
+          ],
+          "target_mental_model": "The learner can retrieve a dated capture, log it with the correct status label, and state what the capture does not establish about who wrote the content or when.",
+          "likely_misconceptions": [
+            "An archived page proves the subject authored the content",
+            "The Wayback Machine contains everything that was ever online"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch02.it01"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch03",
+      "chapter_index": 3,
+      "title": "Images, Metadata, and Geolocation",
+      "summary": "Image evidence is a set of claims (embedded, matched, visible) that each need a second path before they count.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch03.it01",
+          "item_index": 1,
+          "title": "File metadata with exiftool, and when it lies",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it03",
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "EXIF fields: capture time, device, GPS",
+            "Platform metadata stripping",
+            "Metadata is self-asserted and editable"
+          ],
+          "target_mental_model": "The learner can run exiftool, read the output, and predict which fields survive a platform re-upload. They can name a case where the metadata gives a wrong answer and which independent observation catches it.",
+          "likely_misconceptions": [
+            "EXIF timestamps and coordinates are ground truth",
+            "No metadata means the image was edited or hidden"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch01.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it02",
+          "item_index": 2,
+          "title": "Reverse image search and provenance",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it01",
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "Reverse image search engines and coverage differences",
+            "Earliest appearance vs most popular appearance",
+            "Visual look-alike false match"
+          ],
+          "target_mental_model": "The learner can find the earliest dated appearance of an image across at least two engines. They can reject a look-alike match with a stated discriminating detail, and they apply the Data Privacy Act boundary to images of private individuals.",
+          "likely_misconceptions": [
+            "The top match is the origin of the image",
+            "No match means the image is original"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch02.it02",
+            "ch03.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch03.it03",
+          "item_index": 3,
+          "title": "Geolocation by feature extraction and elimination",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch03.it02",
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Feature extraction (signage language, plates, road markings, vegetation)",
+            "Narrowing a candidate region by elimination",
+            "Cross-layer verification (satellite vs street-level imagery)"
+          ],
+          "target_mental_model": "From a retired challenge image, the learner can list the visible features, eliminate regions with stated reasons, and confirm a candidate location on a second imagery layer. They can also note PH-specific cues and the age of the street-level capture.",
+          "likely_misconceptions": [
+            "One distinctive landmark is enough to fix a location",
+            "Street-level imagery shows the place as it is now"
+          ],
+          "spiral_links": [
+            "ch01.it02",
+            "ch03.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch04",
+      "chapter_index": 4,
+      "title": "Infrastructure Reconnaissance",
+      "summary": "Domain and network records yield leads about infrastructure, and attribution to a person or organisation needs a separate, independent step.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch04.it01",
+          "item_index": 1,
+          "title": "Registration records: WHOIS, RDAP, and redaction",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch00.it03",
+            "ch00.it01"
+          ],
+          "concepts_introduced": [
+            "WHOIS/RDAP record fields",
+            "Privacy redaction and proxy registrants",
+            "Registry vs registrar data (.ph and other TLDs)"
+          ],
+          "target_mental_model": "The learner can pull a registration record, say which fields remain useful when contacts are redacted (creation date, registrar, name servers), and explain why the registrant is not necessarily the operator.",
+          "likely_misconceptions": [
+            "The registrant is the person running the site",
+            "A redacted record contains nothing worth reading"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch00.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it02",
+          "item_index": 2,
+          "title": "Certificate transparency and passive DNS",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch04.it01"
+          ],
+          "concepts_introduced": [
+            "Certificate transparency logs (crt.sh)",
+            "Passive DNS history",
+            "Subdomain discovery without touching the target"
+          ],
+          "target_mental_model": "The learner can enumerate candidate subdomains from certificate logs and passive DNS, label each as a lead, and say why a certificate listing does not show a live service.",
+          "likely_misconceptions": [
+            "A certificate for a name means a service is running there now",
+            "Any DNS query to the target's name servers is passive"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch04.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch04.it03",
+          "item_index": 3,
+          "title": "Attribution from shared infrastructure, and the co-tenancy trap",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch04.it02"
+          ],
+          "concepts_introduced": [
+            "IP to ASN and hosting provider",
+            "Shared hosting and CDN co-tenancy",
+            "Infrastructure pivot vs attribution"
+          ],
+          "target_mental_model": "Given two sites on one IP, the learner can state whether that supports common ownership. They can name the independent evidence that would separate shared hosting from a single operator.",
+          "likely_misconceptions": [
+            "The same IP address means the same owner",
+            "A CDN address reveals where the origin server is"
+          ],
+          "spiral_links": [
+            "ch01.it02",
+            "ch04.it01",
+            "ch04.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch05",
+      "chapter_index": 5,
+      "title": "Personas and Philippine Public Records",
+      "summary": "Identity claims about a persona come from selectors and registries, and each claim stays a lead until an independent source confirms it.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch05.it01",
+          "item_index": 1,
+          "title": "Handle pivoting and identity collision",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch01.it02",
+            "ch00.it01",
+            "ch00.it02"
+          ],
+          "concepts_introduced": [
+            "Selector (handle, email pattern, phone number)",
+            "Pivot from one selector to new queries",
+            "Identity collision (common names and handles)"
+          ],
+          "target_mental_model": "From one handle, the learner can generate pivots and then reject a same-handle, different-person match using a stated discriminating attribute. Each accepted link gets a ledger status.",
+          "likely_misconceptions": [
+            "The same username on two platforms means the same person",
+            "A unique-looking handle cannot collide"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch01.it02",
+            "ch02.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it02",
+          "item_index": 2,
+          "title": "A public profile as evidence: self-asserted claims and time zones",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch05.it01",
+            "ch02.it02"
+          ],
+          "concepts_introduced": [
+            "Self-asserted vs third-party attributes",
+            "Timestamp normalisation (displayed local time vs UTC vs PHT, UTC+8)",
+            "Edited or deleted content and its archive trail"
+          ],
+          "target_mental_model": "The learner can separate what a profile says about itself from what an outside source says, and convert a displayed timestamp to UTC and PHT with the offset shown. They can say which platform conventions make that conversion ambiguous.",
+          "likely_misconceptions": [
+            "A profile's bio or location is a fact about the person",
+            "The time shown on a post is UTC"
+          ],
+          "spiral_links": [
+            "ch02.it02",
+            "ch03.it01",
+            "ch05.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch05.it03",
+          "item_index": 3,
+          "title": "Philippine public registries mapped to the questions they answer",
+          "knowledge_type": "factual",
+          "prerequisites": [
+            "ch05.it01",
+            "ch00.it01",
+            "ch01.it01"
+          ],
+          "concepts_introduced": [
+            "Question-to-registry map (SEC corporate records, DTI business names, PhilGEPS procurement, Supreme Court decisions, Official Gazette)",
+            "What each registry cannot prove (same name is not same entity; update lag)",
+            "Access conditions and the Data Privacy Act limit for records about individuals"
+          ],
+          "target_mental_model": "For a question about an organisation or procurement, the learner can pick the registry that would answer it and state what a hit or a miss does and does not prove. They can say when a record about an individual falls outside CTF scope. Access terms are verified at time of use.",
+          "likely_misconceptions": [
+            "No registry hit means the entity does not exist",
+            "An officer's name matching the persona's name means it is the same person"
+          ],
+          "spiral_links": [
+            "ch00.it01",
+            "ch01.it01",
+            "ch05.it01"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch06",
+      "chapter_index": 6,
+      "title": "Corroboration, Confidence, and Failure Modes",
+      "summary": "A finding counts only when two independent paths agree, the confidence is stated in ordinal terms, and the overturn condition is written down.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch06.it01",
+          "item_index": 1,
+          "title": "Source independence and circular reporting",
+          "knowledge_type": "conceptual",
+          "prerequisites": [
+            "ch05.it03",
+            "ch03.it02",
+            "ch02.it02"
+          ],
+          "concepts_introduced": [
+            "Independent source (distinct collection path to the fact)",
+            "Circular reporting and citation chains",
+            "Independence test: trace each source to its origin"
+          ],
+          "target_mental_model": "Given two sources, the learner can trace each to its origin and decide whether they are independent. They can name a case where two agreeing pages share one upstream source.",
+          "likely_misconceptions": [
+            "Two websites saying the same thing are two sources",
+            "A reputable outlet needs no corroboration"
+          ],
+          "spiral_links": [
+            "ch02.it02",
+            "ch03.it02",
+            "ch05.it03"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it02",
+          "item_index": 2,
+          "title": "Stating confidence and the overturn condition",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch06.it01",
+            "ch01.it02"
+          ],
+          "concepts_introduced": [
+            "Ordinal confidence (low / moderate / high) with written criteria",
+            "Source reliability and information credibility rated separately",
+            "Overturn condition written as a testable observation"
+          ],
+          "target_mental_model": "The learner can assign a confidence level from the independence and credibility of the evidence, with no numeric probabilities, and write one concrete observation that would lower it. They can explain why the label is not a measure of how sure they feel.",
+          "likely_misconceptions": [
+            "Confidence is how sure I feel about the answer",
+            "High confidence means the answer is certain"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch01.it02",
+            "ch06.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch06.it03",
+          "item_index": 3,
+          "title": "Failure-mode matrix: where each method is wrong and what catches it",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch06.it02",
+            "ch03.it01",
+            "ch04.it03",
+            "ch05.it01"
+          ],
+          "concepts_introduced": [
+            "Planted or staged artifacts (decoys)",
+            "Stale-data failure",
+            "Per-method failure case paired with the corroborating check that catches it"
+          ],
+          "target_mental_model": "For each earlier method (search, archive, metadata, reverse image, WHOIS/DNS, handle pivot, registry), the learner can state a concrete case where it gives a wrong answer and name the independent check that catches it.",
+          "likely_misconceptions": [
+            "Targets never plant or leave misleading information",
+            "Only tool bugs cause wrong answers; sound method means a correct answer"
+          ],
+          "spiral_links": [
+            "ch03.it01",
+            "ch04.it03",
+            "ch05.it01",
+            "ch05.it03"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    },
+    {
+      "id": "ch07",
+      "chapter_index": 7,
+      "title": "Timed Integration",
+      "summary": "The full loop of plan, collect, corroborate, and report is practised under a timebox, ending with an unassisted production check.",
+      "is_pretraining": false,
+      "items": [
+        {
+          "id": "ch07.it01",
+          "item_index": 1,
+          "title": "Writing the finding: answer, two sources, confidence, overturn",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch06.it02",
+            "ch01.it03"
+          ],
+          "concepts_introduced": [
+            "Finding report skeleton (answer, two independent sources, confidence, overturn condition)",
+            "Portable Markdown ledger export",
+            "Mapping the report to the requested flag or answer format"
+          ],
+          "target_mental_model": "From a completed ledger, the learner can produce a one-page finding in portable Markdown that a reader could audit without asking questions. It also yields the answer string the challenge asks for.",
+          "likely_misconceptions": [
+            "A report is a narrative of what I did, in order",
+            "The answer string alone is enough without the sources"
+          ],
+          "spiral_links": [
+            "ch00.it02",
+            "ch01.it03",
+            "ch06.it02"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it02",
+          "item_index": 2,
+          "title": "Guided timed run on a retired challenge",
+          "knowledge_type": "procedural",
+          "prerequisites": [
+            "ch07.it01",
+            "ch01.it03",
+            "ch02.it01",
+            "ch03.it03",
+            "ch04.it03"
+          ],
+          "concepts_introduced": [
+            "Full loop under a stated timebox (plan, collect, corroborate, report)",
+            "Mid-run re-triage decision",
+            "Logging the wrong hypothesis and the evidence that killed it"
+          ],
+          "target_mental_model": "The learner can complete one retired challenge within the timebox with decreasing hints. They can show where they re-triaged, which hypothesis they dropped, and which second source corroborated the answer.",
+          "likely_misconceptions": [
+            "The tool order is fixed regardless of the question",
+            "Finishing on time justifies skipping the second source"
+          ],
+          "spiral_links": [
+            "ch01.it03",
+            "ch03.it03",
+            "ch04.it03",
+            "ch06.it01"
+          ],
+          "estimated_wm_chunks": 3
+        },
+        {
+          "id": "ch07.it03",
+          "item_index": 3,
+          "title": "Unaided timed run and wrong-answer audit",
+          "knowledge_type": "mixed",
+          "prerequisites": [
+            "ch07.it02",
+            "ch06.it03"
+          ],
+          "concepts_introduced": [
+            "Unassisted production check on a different retired challenge",
+            "Post-run audit against the failure-mode matrix",
+            "Re-deriving a method from an artifact instead of re-reading notes"
+          ],
+          "target_mental_model": "Without hints, the learner can deliver a corroborated finding within the timebox. They can then audit it against the failure-mode matrix and name which method would most likely have misled them.",
+          "likely_misconceptions": [
+            "Re-reading my notes counts as review",
+            "A correct answer means the process was sound"
+          ],
+          "spiral_links": [
+            "ch06.it03",
+            "ch07.it01",
+            "ch07.it02"
+          ],
+          "estimated_wm_chunks": 3
+        }
+      ]
+    }
+  ]
+}
